@@ -19,8 +19,8 @@ const buildAJ = () => [...A, ...IND.map(a => ({ ...a, p: '__ind' }))].filter(a =
 // Innovación semanal: [responsable, herramienta, tarea que optimiza, ahorro estimado, estatus, subtareas]
 const INN = [];
 const S = { yo: null, wk: 0, view: 'ini' };
-const av = (k, s = 26) => { const P = PERS[k] || { n: '?', c: '#8A9BA6' }; return `<span class="av" title="${esc(P.n)}" style="width:${s}px;height:${s}px;font-size:${s * .38}px;background:${P.c}">${P.foto ? `<img src="${esc(P.foto)}" alt="" loading="lazy">` : esc(P.n.split(' ').map(x => x[0]).slice(0, 2).join(''))}</span>`; };
-const pj = id => PROY.find(p => p.id === id) || { id, n: 'Actividad individual', c: '#C25B76' };
+const av = (k, s = 26) => { const P = PERS[k] || { n: '?', c: '#8FA192' }; return `<span class="av" title="${esc(P.n)}" style="width:${s}px;height:${s}px;font-size:${s * .38}px;background:${P.c}">${P.foto ? `<img src="${esc(P.foto)}" alt="" loading="lazy">` : esc(P.n.split(' ').map(x => x[0]).slice(0, 2).join(''))}</span>`; };
+const pj = id => PROY.find(p => p.id === id) || { id, n: 'Actividad individual', c: '#2A9D8F' };
 const ptag = id => `<span class="tag pt" style="--c:${pj(id).c}"><i></i>${esc(pj(id).n)}</span>`;
 const abierta = a => a.st !== 'Terminado';
 const vencida = a => abierta(a) && !['Necesita revisión', 'Requiere ajustes'].includes(a.st) && a.f < HOY;
@@ -58,7 +58,7 @@ function renderInicio() {
         <div class="kpi"><div class="l"><span>${IC.s}</span>Entregas</div><b>${semana}</b><em>esta semana</em></div></div></section>
     <div class="row3">
       <section class="feat"><div class="h"><h3>Mis proyectos activos</h3><button class="pl">Ver proyectos</button></div><div class="big">${proys.length}</div>
-        ${proys.map(p => { const v = avance(p), ab = A.filter(a => a.p === p.id && a.r === S.yo && abierta(a)).length; return `<div class="fp"><i style="background:${p.c}"></i><span>${esc(p.n)}<small class="mini">${ab} actividad(es) mías · compromiso ${fs(p.comp)}</small></span><b>${v}%</b><div class="fbar"><i style="width:${Math.max(v, 3)}%;background:${p.c}"></i></div></div>`; }).join('') || '<p style="color:#B4C8D4">No participas en proyectos activos.</p>'}</section>
+        ${proys.map(p => { const v = avance(p), ab = A.filter(a => a.p === p.id && a.r === S.yo && abierta(a)).length; return `<div class="fp"><i style="background:${p.c}"></i><span>${esc(p.n)}<small class="mini">${ab} actividad(es) mías · compromiso ${fs(p.comp)}</small></span><b>${v}%</b><div class="fbar"><i style="width:${Math.max(v, 3)}%;background:${p.c}"></i></div></div>`; }).join('') || '<p style="color:#BACEBD">No participas en proyectos activos.</p>'}</section>
       <section class="card"><div class="ch"><h3>Mis actividades de hoy</h3><span class="badge id r">${hoy.filter(a => a.st !== 'Terminado').length} por cerrar</span></div><span class="hint">${yo.admin ? 'Al marcarla, se cierra' : 'Al marcarla, se envía a revisión'}</span>
         ${hoy.length ? `<div class="rows">${hoy.slice(0, 5).map(a => rw(a, false)).join('')}</div>${hoy.length > 5 ? `<a class="more">Ver las ${hoy.length} actividades de hoy</a>` : ''}` : '<div class="empty">No tienes actividades para hoy.</div>'}</section>
 
@@ -80,7 +80,7 @@ ${(() => {
       const enviadas = [...A.filter(a => a.r === S.yo && a.st === 'Necesita revisión').map(a => ({ id: a.id, ind: false, t: a.t, d: `${pj(a.p).n} · revisa ${PERS[a.sup] ? PERS[a.sup].n : ''}` })),
         ...IND.filter(a => a.r === S.yo && a.st === 'Necesita revisión').map(a => ({ id: a.id, ind: true, t: a.t, d: `Actividad individual · autoriza ${PERS[a.aut] ? PERS[a.aut].n : ''}` }))];
       const fila = (x, btn) => `<div class="rw"><span class="okc" style="background:#3C74D6;color:#fff">${btn ? '!' : '…'}</span><div style="min-width:0"><div class="t">${esc(x.t)}</div><div class="m">${esc(x.d)}</div></div>${btn ? `<button class="btn dark sm" data-revv="${x.id}">Revisar</button>` : `<button class="btn sm" data-revv="${x.id}">Ver</button>`}</div>`;
-      return `<section class="card nrev"><div class="ch"><h3>Necesita revisión</h3><span class="badge r" style="background:#E8EFFB;color:#3C74D6">${porRev.length} por revisar</span></div>
+      return `<section class="card nrev"><div class="ch"><h3>Necesita revisión</h3><span class="badge r" style="background:#EEF9EA;color:#3C74D6">${porRev.length} por revisar</span></div>
         <span class="hint" style="text-align:left">Actividades que el equipo terminó y esperan tu revisión o autorización.</span>
         ${porRev.length ? `<div class="rows">${porRev.map(x => fila(x, true)).join('')}</div>` : '<div class="empty">No tienes actividades por revisar.</div>'}
         ${enviadas.length ? `<div class="nrev-sub"><b>Enviaste a revisión</b><div class="rows">${enviadas.map(x => fila(x, false)).join('')}</div></div>` : ''}</section>`;
@@ -123,8 +123,8 @@ const avance = p => { const xs = A.filter(a => a.p === p.id); return xs.length ?
 const TIPOS = ['Investigación', 'Implementación', 'Automatización', 'Desarrollo de Recursos'];
 const INSTS = ['Exponencial', 'Exponencial B2B', 'IBERO', 'UDLAP', 'IADA', 'UVM B2C', 'UVM B2C Carrusel', 'UVM B2B'];
 const AREAS = ['Dirección General', 'Comercial B2B', 'Comercial B2C', 'Académico', 'Marketing', 'Chief of Staff'];
-const COLS = [['Pendiente', '#8A9BA6'], ['En progreso', '#D99A12'], ['Necesita revisión', '#3C74D6'], ['Requiere ajustes', '#E86A17'], ['Terminado', '#2E9E62']];
-const PAL = ['#E86A17', '#8C2341', '#5145CD', '#D99A12', '#2E9E62', '#D94F86', '#3C74D6', '#1F2A30'];
+const COLS = [['Pendiente', '#8FA192'], ['En progreso', '#D99A12'], ['Necesita revisión', '#3C74D6'], ['Requiere ajustes', '#E86A17'], ['Terminado', '#2E9E62']];
+const PAL = ['#E86A17', '#8DC63F', '#5145CD', '#D99A12', '#2E9E62', '#D94F86', '#3C74D6', '#2B4336'];
 const FP = { tab: 'Activo', tipo: '', inst: '', area: '', mes: '' };
 const mesL = f => `${MES[+f.slice(5, 7) - 1].replace(/^./, c => c.toUpperCase())} ${f.slice(0, 4)}`;
 const ultimoAj = a => a.aj && a.aj.length ? a.aj[a.aj.length - 1] : null;
@@ -413,7 +413,7 @@ function programaForm(g) {
 /* =====================================================================
    INNOVACIÓN
    ===================================================================== */
-const ESTI = { 'Propuesta': ['#8A9BA6', 'Propuesta'], 'En prueba': ['#C9962B', 'En prueba'], 'Por retroalimentar': ['#3C74D6', 'Por retroalimentar'], 'Adoptada': ['#2E9E62', 'Se queda'], 'Descartada': ['#8A8A86', 'No se queda'] };
+const ESTI = { 'Propuesta': ['#8FA192', 'Propuesta'], 'En prueba': ['#C9962B', 'En prueba'], 'Por retroalimentar': ['#3C74D6', 'Por retroalimentar'], 'Adoptada': ['#2E9E62', 'Se queda'], 'Descartada': ['#8A8A86', 'No se queda'] };
 const FI = { tab: 'Activas', per: '', est: '' };
 const cerrada = n => ['Adoptada', 'Descartada'].includes(n.est);
 const pctI = n => n.sub.length ? Math.round(n.sub.filter(x => x.d).length / n.sub.length * 100) : 0;
@@ -838,34 +838,130 @@ function miClave() {
    DASHBOARD (solo administradoras)
    ===================================================================== */
 // Actividades individuales (se detallarán en su propia pestaña)
-const LOGO = 'data:image/webp;base64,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';
+const LOGO = 'data:image/webp;base64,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';
 const IND = [];
 const TIPOS5 = [...TIPOS, 'Actividades individuales'];
-const TCOL = { 'Investigación': '#7A4CE0', 'Implementación': '#8C2341', 'Automatización': '#3C74D6', 'Desarrollo de Recursos': '#E86A17', 'Actividades individuales': '#C25B76' };
+const TCOL = { 'Investigación': '#7A4CE0', 'Implementación': '#8DC63F', 'Automatización': '#3C74D6', 'Desarrollo de Recursos': '#E86A17', 'Actividades individuales': '#2A9D8F' };
 const FD = { mo: 0 };
 const metaTag = (v, m) => v >= m + 2 ? ['Arriba de la meta', 'up'] : v >= m - 2 ? ['En la meta', 'on'] : ['Debajo de la meta', 'down'];
 const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
 const enMes = (f, m0, m1) => f && f >= m0 && f <= m1;
+// La administradora maestra no impacta los 4 KPIs: no cuentan sus actividades ni los proyectos donde solo participa ella.
+const esMaestra = k => !!(PERS[k] && PERS[k].maestra);
+const cuentaAct = a => !esMaestra(a.r);
+const cuentaProy = p => (p.eq || []).some(k => PERS[k] && !esMaestra(k));
 function calcDash() {
   const base = new Date(HOY.slice(0, 8) + '01T12:00:00'); base.setMonth(base.getMonth() + FD.mo);
   const m0 = iso(base), m1 = iso(new Date(base.getFullYear(), base.getMonth() + 1, 0, 12)), R = m1 < HOY ? m1 : HOY;
-  const acts = [...A.map(a => ({ ...a, ind: false })), ...IND.map(a => ({ ...a, ind: true, fdone: a.st === 'Terminado' ? (a.doneH && a.doneH > a.fH ? add(a.f, 1) : a.f) : undefined }))];
+  const todas = [...A.map(a => ({ ...a, ind: false })), ...IND.map(a => ({ ...a, ind: true, fdone: a.st === 'Terminado' ? (a.doneH && a.doneH > a.fH ? add(a.f, 1) : a.f) : undefined }))];
+  const acts = todas.filter(cuentaAct), actsFuera = todas.filter(a => !cuentaAct(a));
   // KPI 1 · Cumplimiento en fecha
-  const vencen = acts.filter(a => enMes(a.f, m0, m1) && a.f <= R), aTiempo = vencen.filter(a => a.st === 'Terminado' && (a.fdone || a.f) <= a.f);
+  const vence = a => enMes(a.f, m0, m1) && a.f <= R, vencen = acts.filter(vence), aTiempo = vencen.filter(a => a.st === 'Terminado' && (a.fdone || a.f) <= a.f);
   // KPI 2 · Salud del portafolio
   const abiertas = acts.filter(a => a.st !== 'Terminado'), enTiempo = abiertas.filter(a => a.f >= R), vencAb = abiertas.filter(a => a.f < R);
-  const tarde = acts.filter(a => a.st === 'Terminado' && enMes(a.fdone, m0, m1) && a.fdone > a.f), venc = vencAb.length + tarde.length;
+  const esTarde = a => a.st === 'Terminado' && enMes(a.fdone, m0, m1) && a.fdone > a.f, tarde = acts.filter(esTarde), venc = vencAb.length + tarde.length;
   // KPI 3 y 4 · proyectos terminados al corte
-  const term = PROY.filter(p => p.est === 'Terminado' && p.fter && enMes(p.fter, m0, m1) && p.fter <= R), impl = term.filter(p => p.imp && p.imp.impl), val = term.filter(p => p.imp && p.imp.final);
-  return { m0, m1, R, acts, k1: { v: pct(aTiempo.length, vencen.length), a: aTiempo.length, b: vencen.length }, k2: { v: pct(enTiempo.length, enTiempo.length + venc), activos: enTiempo.length + venc, tiempo: enTiempo.length, venc, vencAb: vencAb.length, tarde: tarde.length },
+  const termina = p => p.est === 'Terminado' && p.fter && enMes(p.fter, m0, m1) && p.fter <= R;
+  const term = PROY.filter(p => termina(p) && cuentaProy(p)), impl = term.filter(p => p.imp && p.imp.impl), val = term.filter(p => p.imp && p.imp.final);
+  const fuera = { k1: actsFuera.filter(vence).length, k2: actsFuera.filter(a => a.st !== 'Terminado' || esTarde(a)).length, k34: PROY.filter(p => termina(p) && !cuentaProy(p)).length };
+  return { m0, m1, R, acts: todas, fuera, det: { vencen, aTiempo, enTiempo, vencAb, tarde, term, impl, val },
+    k1: { v: pct(aTiempo.length, vencen.length), a: aTiempo.length, b: vencen.length }, k2: { v: pct(enTiempo.length, enTiempo.length + venc), activos: enTiempo.length + venc, tiempo: enTiempo.length, venc, vencAb: vencAb.length, tarde: tarde.length },
     k3: { v: pct(impl.length, term.length), a: impl.length, b: term.length }, k4: { v: pct(val.length, term.length), a: val.length, b: term.length } };
+}
+const etiquetar = () => document.querySelectorAll('#sheet .kd-tab').forEach(tb => { const h = [...tb.querySelectorAll('thead th')].map(x => x.textContent); tb.querySelectorAll('tbody tr').forEach(r => [...r.children].forEach((td, i) => { if (h[i] && !td.hasAttribute('colspan')) td.dataset.l = h[i]; })); });
+// Detalle de cada KPI: cómo se calcula y qué se está contando
+function detalleKPI(k, D, mesTxt) {
+  const n = { k1: 'Cumplimiento en fecha', k2: 'Salud del portafolio', k3: 'Tasa de implementación', k4: 'Impacto validado' }[k], x = D[k], d = D.det;
+  const sin = k === 'k2' ? !x.activos : !x.b, tg = sin ? ['Sin datos', 'na'] : metaTag(x.v, META[k]);
+  const corte = `${fs(D.R)}`, quien = r => PERS[r] ? esc(PERS[r].n) : '—', ch = (t, c) => `<span class="kd-st ${c}">${t}</span>`;
+  const filaA = (a, res) => `<tr><td><b>${esc(a.t)}</b></td><td>${esc(a.ind ? 'Actividad individual' : pj(a.p).n)}</td><td>${quien(a.r)}</td><td class="c">${a.f ? fs(a.f) : '—'}</td><td class="c">${a.st === 'Terminado' && a.fdone ? fs(a.fdone) : a.st === 'Terminado' ? fs(a.f) : '—'}</td><td>${res}</td></tr>`;
+  const tablaA = (rows, vacio) => `<div class="tw"><table class="atab kd-tab"><thead><tr><th>Actividad</th><th>Proyecto</th><th>Responsable</th><th class="c">Fecha límite</th><th class="c">Terminada</th><th>Cómo cuenta</th></tr></thead><tbody>${rows.join('') || `<tr><td colspan="6" class="c">${vacio}</td></tr>`}</tbody></table></div>`;
+  const filaP = (p, res) => `<tr><td><b>${esc(p.n)}</b></td><td>${esc(p.area || '—')}</td><td>${(p.eq || []).filter(q => PERS[q]).map(q => esc(PERS[q].n.split(' ')[0])).join(', ') || '—'}</td><td class="c">${p.fter ? fs(p.fter) : '—'}</td><td>${res}</td></tr>`;
+  const tablaP = (rows, vacio) => `<div class="tw"><table class="atab kd-tab"><thead><tr><th>Proyecto</th><th>Área solicitante</th><th>Equipo</th><th class="c">Terminado</th><th>Cómo cuenta</th></tr></thead><tbody>${rows.join('') || `<tr><td colspan="5" class="c">${vacio}</td></tr>`}</tbody></table></div>`;
+  let formula, reglas, tabla, nf;
+  if (k === 'k1') {
+    formula = ['Actividades terminadas a tiempo', 'Actividades con fecha límite en el mes', x.a, x.b];
+    reglas = [`Se cuentan las actividades de proyectos y las actividades individuales cuya fecha límite cae en ${mesTxt}, hasta el corte del ${corte}.`, 'Cuenta como "a tiempo" la que se terminó en su fecha límite o antes.', 'Las que vencen después del corte todavía no se cuentan.'];
+    const ok = new Set(d.aTiempo.map(a => a.id));
+    tabla = tablaA(d.vencen.sort((a, b) => a.f.localeCompare(b.f)).map(a => filaA(a, ok.has(a.id) ? ch('A tiempo · cuenta a favor', 'ok') : a.st === 'Terminado' ? ch('Terminada tarde · cuenta en contra', 'bad') : ch('Sin terminar · cuenta en contra', 'bad'))), 'No hay actividades con fecha límite en este periodo.');
+    nf = [D.fuera.k1, 'actividad(es)'];
+  } else if (k === 'k2') {
+    formula = ['Actividades abiertas en tiempo', 'Abiertas en tiempo + vencidas', x.tiempo, x.activos];
+    reglas = [`"En tiempo": actividades abiertas cuya fecha límite es el ${corte} o posterior.`, `"Vencidas": actividades abiertas con fecha límite anterior al ${corte}, más las que se terminaron tarde durante ${mesTxt}.`, 'Las actividades terminadas a tiempo ya no cuentan aquí: salen del portafolio.'];
+    tabla = tablaA([...d.vencAb.map(a => filaA(a, ch('Vencida · cuenta en contra', 'bad'))), ...d.tarde.map(a => filaA(a, ch('Terminada tarde · cuenta en contra', 'bad'))), ...d.enTiempo.sort((a, b) => a.f.localeCompare(b.f)).map(a => filaA(a, ch('En tiempo · cuenta a favor', 'ok')))], 'No hay actividades abiertas.');
+    nf = [D.fuera.k2, 'actividad(es)'];
+  } else {
+    const ok = new Set((k === 'k3' ? d.impl : d.val).map(p => p.id));
+    formula = k === 'k3' ? ['Proyectos terminados ya en implementación', 'Proyectos terminados en el mes', x.a, x.b] : ['Proyectos terminados con impacto validado', 'Proyectos terminados en el mes', x.a, x.b];
+    reglas = [`Se cuentan los proyectos que se marcaron como terminados en ${mesTxt}, hasta el corte del ${corte}.`, k === 'k3' ? 'Cuenta a favor el proyecto que ya tiene registrada su implementación en Impacto validado.' : 'Cuenta a favor el proyecto cuya retroalimentación ya se finalizó como Impacto validado.', 'Los proyectos en los que solo participa la administradora maestra no se cuentan.'];
+    tabla = tablaP(d.term.map(p => filaP(p, ok.has(p.id) ? ch(k === 'k3' ? 'En implementación · cuenta a favor' : 'Validado · cuenta a favor', 'ok') : ch(k === 'k3' ? 'Sin implementación · cuenta en contra' : 'Por validar · cuenta en contra', 'bad'))), 'No hay proyectos terminados en este periodo.');
+    nf = [D.fuera.k34, 'proyecto(s)'];
+  }
+  openSheet(`<div class="sh-h"><h2>${n}</h2><span class="sub">${mesTxt} · corte al ${corte}</span>${X}</div>
+    <div class="kd-top"><div class="kd-v ${tg[1]}"><b>${sin ? '—' : x.v + '%'}</b><span>Meta mensual ${META[k]}% · ${tg[0]}</span></div>
+      <div class="kd-f"><span class="kd-l">Cómo se calcula</span><div class="kd-frac"><div><b>${formula[2]}</b><small>${formula[0]}</small></div><i></i><div><b>${formula[3]}</b><small>${formula[1]}</small></div></div>
+      <p>${formula[2]} ÷ ${formula[3]} = <b>${sin ? 'sin datos' : x.v + '%'}</b></p></div></div>
+    <div class="kd-r"><span class="kd-l">Qué se considera</span><ul>${reglas.map(r => `<li>${r}</li>`).join('')}</ul></div>
+    <div class="kd-r"><span class="kd-l">Qué se está contando</span>${tabla}</div>
+    <p class="kd-note">${nf[0] ? `No se cuentan ${nf[0]} ${nf[1]} de la administradora maestra en este periodo.` : 'La administradora maestra no impacta este indicador.'}</p>`, true); etiquetar();
+}
+// Detalle al dar clic en Flujo, Salud del portafolio y Distribución
+const ETAPAS = [
+  ['Solicitudes recibidas', x => true, 'Todo proyecto y actividad individual con fecha de solicitud registrada.'],
+  ['Proyectos aprobados', x => x.k === 'p', 'Solicitudes que se convirtieron en proyecto. Las actividades individuales no pasan por esta etapa.'],
+  ['En ejecución', x => x.ej, 'Proyectos con al menos una actividad iniciada o ya terminados, y actividades individuales que ya no están en Pendiente.'],
+  ['Soluciones implementadas', x => x.im, 'Proyectos terminados y actividades individuales terminadas.'],
+  ['Impacto validado', x => x.va, 'Proyectos cuya retroalimentación ya se finalizó como Impacto validado.']];
+function hojaDet(o) {
+  openSheet(`<div class="sh-h"><h2>${o.titulo}</h2><span class="sub">${o.sub}</span>${X}</div>
+    <div class="kd-top"><div class="kd-v kd-n"><b>${o.valor}</b><span>${o.valorSub}</span></div>
+      <div class="kd-f"><span class="kd-l">Cómo se calcula</span><p class="kd-p">${o.calculo}</p></div></div>
+    <div class="kd-r"><span class="kd-l">Qué se considera</span><ul>${o.reglas.map(r => `<li>${r}</li>`).join('')}</ul></div>
+    <div class="kd-r"><span class="kd-l">Qué se está contando</span><div class="tw"><table class="atab kd-tab"><thead><tr>${o.cols.map(c => `<th${c[1] ? ' class="c"' : ''}>${c[0]}</th>`).join('')}</tr></thead><tbody>${o.filas.join('') || `<tr><td colspan="${o.cols.length}" class="c">${o.vacio}</td></tr>`}</tbody></table></div></div>
+    <p class="kd-note">${o.nota}</p>`, true); etiquetar();
+}
+const quienTxt = k => PERS[k] ? esc(PERS[k].n) : '—';
+const equipoTxt = eq => (eq || []).filter(q => PERS[q]).map(q => esc(PERS[q].n.split(' ')[0])).join(', ') || '—';
+const notaMaestra = 'La administradora maestra no impacta esta gráfica: no se cuentan los proyectos donde solo participa ella ni sus actividades.';
+function detalleFlujo(cod, IA, IM, D, mesTxt) {
+  const mensual = cod[0] === 'm', i = +cod.slice(1), [n, fn, def] = ETAPAS[i], base = mensual ? IM : IA, lista = base.filter(fn), total = base.length;
+  const estado = x => x.k === 'p' ? (x.va ? 'Impacto validado' : x.est === 'Terminado' ? 'Terminado' : x.ej ? 'En ejecución' : 'Aprobado, sin iniciar') : x.est;
+  hojaDet({ titulo: `${n} · flujo ${mensual ? 'mensual' : 'acumulado'}`, sub: `${mesTxt} · corte al ${fs(D.R)}`, valor: lista.length,
+    valorSub: i ? `de ${total} solicitudes (${pct(lista.length, total)}%)` : 'solicitudes en el periodo',
+    calculo: mensual ? `Se toman las solicitudes recibidas en ${mesTxt} cuya fecha de compromiso también cae dentro del mes: <b>${total}</b>. De ellas, <b>${lista.length}</b> están en la etapa <b>${n}</b>.` : `Se toman todas las solicitudes recibidas hasta el cierre de ${mesTxt}, sin importar el mes en que llegaron: <b>${total}</b>. De ellas, <b>${lista.length}</b> están en la etapa <b>${n}</b>.`,
+    reglas: [def, 'Cada etapa incluye lo que ya avanzó a las siguientes: un proyecto con impacto validado también cuenta como aprobado, en ejecución e implementado.', mensual ? 'Lo que no tiene fecha de compromiso dentro del mes pasa al flujo acumulado al cerrar el mes.' : 'El flujo acumulado muestra el avance total del área desde el inicio.'],
+    cols: [['Solicitud'], ['Tipo'], ['Área solicitante'], ['Recibida', 1], ['Compromiso', 1], ['Estado actual']],
+    filas: lista.slice().sort((a, b) => (a.f || '').localeCompare(b.f || '')).map(x => `<tr><td><b>${esc(x.n)}</b></td><td>${esc(x.tipo || '—')}</td><td>${esc(x.area || '—')}</td><td class="c">${x.f ? fs(x.f) : '—'}</td><td class="c">${x.fin ? fs(x.fin) : '—'}</td><td>${esc(estado(x))}</td></tr>`),
+    vacio: 'No hay solicitudes en esta etapa.', nota: notaMaestra });
+}
+function detalleSalud(g, pAct, D, mesTxt) {
+  const pT = pAct.filter(p => p.comp >= D.R), pV = pAct.filter(p => p.comp < D.R), d = D.det;
+  const fP = (p, ok) => `<tr><td><b>${esc(p.n)}</b></td><td>Proyecto</td><td>${equipoTxt(p.eq)}</td><td class="c">${p.comp ? fs(p.comp) : '—'}</td><td><span class="kd-st ${ok ? 'ok' : 'bad'}">${ok ? 'En tiempo' : 'Vencido'}</span></td></tr>`;
+  const fA = (a, c, t) => `<tr><td><b>${esc(a.t)}</b>${a.ind ? '' : `<small class="kd-sm">${esc(pj(a.p).n)}</small>`}</td><td>${a.ind ? 'Actividad individual' : 'Actividad'}</td><td>${quienTxt(a.r)}</td><td class="c">${a.f ? fs(a.f) : '—'}</td><td><span class="kd-st ${c}">${t}</span></td></tr>`;
+  const ok = [...pT.map(p => fP(p, 1)), ...d.enTiempo.map(a => fA(a, 'ok', 'En tiempo'))];
+  const mal = [...pV.map(p => fP(p, 0)), ...d.vencAb.map(a => fA(a, 'bad', 'Vencida')), ...d.tarde.map(a => fA(a, 'bad', 'Terminada tarde'))];
+  const filas = g === 1 ? ok : g === 2 ? mal : [...mal, ...ok], tot = ok.length + mal.length, n = ['Activos', 'En tiempo', 'Vencidos'][g];
+  hojaDet({ titulo: `Salud del portafolio · ${n}`, sub: `${mesTxt} · corte al ${fs(D.R)}`, valor: filas.length, valorSub: g ? `de ${tot} activos (${pct(filas.length, tot)}%)` : `${pAct.length} proyecto(s) y ${tot - pAct.length} actividad(es)`,
+    calculo: `Activos = proyectos activos + actividades abiertas + actividades terminadas tarde en el mes = <b>${tot}</b>. En tiempo: <b>${ok.length}</b>. Vencidos: <b>${mal.length}</b>. Salud combinada: <b>${pct(ok.length, tot)}%</b> en tiempo.`,
+    reglas: [`Un proyecto está en tiempo si su fecha de compromiso es el ${fs(D.R)} o posterior; si ya pasó, cuenta como vencido.`, 'Las actividades se clasifican igual que en el KPI Salud del portafolio: abiertas en tiempo, abiertas vencidas y terminadas tarde en el mes.', 'Las actividades terminadas a tiempo ya no forman parte del portafolio activo.'],
+    cols: [['Nombre'], ['Tipo'], ['Responsable o equipo'], ['Fecha límite', 1], ['Estado']], filas, vacio: 'No hay registros en este grupo.', nota: notaMaestra });
+}
+function detalleDist(t, pAct, mesTxt) {
+  const ind = t === 'Actividades individuales', abiertas = IND.filter(a => a.st !== 'Terminado' && cuentaAct(a)), lista = ind ? abiertas : pAct.filter(p => p.tipo === t), tot = pAct.length + abiertas.length;
+  hojaDet({ titulo: `Distribución del portafolio · ${esc(t)}`, sub: `${mesTxt} · al ${fs(HOY)}`, valor: lista.length, valorSub: `de ${tot} activos (${pct(lista.length, tot)}%)`,
+    calculo: `Total del portafolio = proyectos activos + actividades individuales abiertas = <b>${tot}</b>. ${esc(t)}: <b>${lista.length}</b>, que equivale al <b>${pct(lista.length, tot)}%</b>.`,
+    reglas: ind ? ['Se cuentan las actividades individuales que todavía no están terminadas.', 'Cada actividad individual cuenta como una unidad del portafolio.'] : [`Se cuentan los proyectos activos cuyo tipo es ${esc(t)}.`, 'Los proyectos terminados salen de la distribución.'],
+    cols: ind ? [['Actividad'], ['Área'], ['Responsable'], ['Fecha límite', 1], ['Estatus']] : [['Proyecto'], ['Área solicitante'], ['Equipo'], ['Compromiso', 1], ['Avance', 1]],
+    filas: lista.map(x => { if (ind) return `<tr><td><b>${esc(x.t)}</b></td><td>${esc(x.area || '—')}</td><td>${quienTxt(x.r)}</td><td class="c">${x.f ? fs(x.f) : '—'}</td><td>${esc(x.st)}</td></tr>`;
+      const xs = A.filter(a => a.p === x.id), tt = xs.filter(a => a.st === 'Terminado').length; return `<tr><td><b>${esc(x.n)}</b></td><td>${esc(x.area || '—')}</td><td>${equipoTxt(x.eq)}</td><td class="c">${x.comp ? fs(x.comp) : '—'}</td><td class="c">${pct(tt, xs.length)}%</td></tr>`; }),
+    vacio: 'No hay registros de este tipo.', nota: notaMaestra });
 }
 function flujo(items) {
   return [['Solicitudes recibidas', items.length], ['Proyectos aprobados', items.filter(x => x.k === 'p').length], ['En ejecución', items.filter(x => x.ej).length], ['Soluciones implementadas', items.filter(x => x.im).length], ['Impacto validado', items.filter(x => x.va).length]];
 }
 function itemsFlujo(m0, m1, mensual) {
-  const ps = PROY.map(p => { const xs = A.filter(a => a.p === p.id); return { k: 'p', f: p.fsol, fin: p.comp, ej: p.est === 'Terminado' || xs.some(a => a.st !== 'Pendiente'), im: p.est === 'Terminado', va: !!(p.imp && p.imp.final) }; });
-  const is = IND.map(a => ({ k: 'i', f: a.fsol, fin: a.f, ej: a.st !== 'Pendiente', im: a.st === 'Terminado', va: false }));
+  const ps = PROY.filter(cuentaProy).map(p => { const xs = A.filter(a => a.p === p.id); return { k: 'p', id: p.id, n: p.n, tipo: p.tipo, area: p.area, eq: p.eq, est: p.est, f: p.fsol, fin: p.comp, ej: p.est === 'Terminado' || xs.some(a => a.st !== 'Pendiente'), im: p.est === 'Terminado', va: !!(p.imp && p.imp.final) }; });
+  const is = IND.filter(cuentaAct).map(a => ({ k: 'i', id: a.id, n: a.t, tipo: 'Actividad individual', area: a.area, r: a.r, est: a.st, f: a.fsol, fin: a.f, ej: a.st !== 'Pendiente', im: a.st === 'Terminado', va: false }));
   const all = [...ps, ...is].filter(x => x.f <= m1);
   return mensual ? all.filter(x => x.f >= m0 && x.fin <= m1) : all;
 }
@@ -886,13 +982,13 @@ function renderDash() {
     s5: '<path d="M7 11v9H4v-9zM7 11l4-7c1.5 0 2.5 1 2.5 2.5V9h5a2 2 0 0 1 2 2.3l-1.2 7A2 2 0 0 1 17.3 20H7"/>'
   };
   const svgI = p => `<svg viewBox="0 0 24 24">${p}</svg>`;
-  const kt = (n, t, v, meta, det, sin) => { const tg = sin ? ['Sin datos', 'na'] : metaTag(v, meta); return `<div class="dz-k ${tg[1]}" title="${esc(det)}"><div class="dz-kh"><span class="dz-ki">${svgI(IC['k' + n])}</span><b>${t}</b></div><div class="dz-kv">${sin ? '—' : v + '%'}</div><div class="dz-km">Meta mensual ${meta}%</div><span class="dz-tag ${tg[1]}">${tg[1] === 'up' ? '▲ ' : tg[1] === 'down' ? '▼ ' : tg[1] === 'on' ? '● ' : ''}${tg[0]}</span></div>`; };
-  const fm = flujo(itemsFlujo(D.m0, D.m1, true)), fa = flujo(itemsFlujo(D.m0, D.m1, false));
-  const chev = arr => `<div class="dz-chev">${arr.map(([n, v], i) => `<div class="dz-c c${i}" title="${n}: ${v}"><b>${v}</b></div>`).join('')}</div>`;
-  const pAct = PROY.filter(p => p.est === 'Activo'), pT = pAct.filter(p => p.comp >= D.R).length, pV = pAct.length - pT;
+  const kt = (n, t, v, meta, det, sin) => { const tg = sin ? ['Sin datos', 'na'] : metaTag(v, meta); return `<div class="dz-k ${tg[1]}" data-kd="k${n}" role="button" tabindex="0" title="${esc(det)} · clic para ver el detalle"><div class="dz-kh"><span class="dz-ki">${svgI(IC['k' + n])}</span><b>${t}</b></div><div class="dz-kv">${sin ? '—' : v + '%'}</div><div class="dz-km">Meta mensual ${meta}%</div><span class="dz-tag ${tg[1]}">${tg[1] === 'up' ? '▲ ' : tg[1] === 'down' ? '▼ ' : tg[1] === 'on' ? '● ' : ''}${tg[0]}</span></div>`; };
+  const IM = itemsFlujo(D.m0, D.m1, true), IA = itemsFlujo(D.m0, D.m1, false), fm = flujo(IM), fa = flujo(IA);
+  const chev = (arr, m) => `<div class="dz-chev">${arr.map(([n, v], i) => `<div class="dz-c c${i}" data-fl="${m}${i}" role="button" tabindex="0" title="${n}: ${v} · clic para ver el detalle"><b>${v}</b></div>`).join('')}</div>`;
+  const pAct = PROY.filter(p => p.est === 'Activo' && cuentaProy(p)), pT = pAct.filter(p => p.comp >= D.R).length, pV = pAct.length - pT;
   const fun = [pAct.length + D.k2.activos, pT + D.k2.tiempo, pV + D.k2.venc];
   const desg = PROY.filter(p => p.est === 'Activo').map(p => { const xs = A.filter(a => a.p === p.id), t = xs.filter(a => a.st === 'Terminado').length; return { p, n: xs.length, t, v: pct(t, xs.length) }; }).sort((a, b) => a.p.comp.localeCompare(b.p.comp));
-  const dist = TIPOS5.map(t => t === 'Actividades individuales' ? { n: t, c: TCOL[t], v: IND.filter(a => a.st !== 'Terminado').length } : { n: t, c: TCOL[t], v: pAct.filter(p => p.tipo === t).length });
+  const dist = TIPOS5.map(t => t === 'Actividades individuales' ? { n: t, c: TCOL[t], v: IND.filter(a => a.st !== 'Terminado' && cuentaAct(a)).length } : { n: t, c: TCOL[t], v: pAct.filter(p => p.tipo === t).length });
   const totD = dist.reduce((s, x) => s + x.v, 0);
   document.getElementById('main').innerHTML = `
     <div class="top"><h1>Dashboard</h1><span class="date">${mesTxt}${actual ? ` · corte al ${fs(HOY)}` : ' · cierre de mes'}</span>
@@ -906,21 +1002,21 @@ function renderDash() {
         <div class="dz-p"><span class="dz-pt">General</span><div class="dz-kg">
           ${kt(1, 'Cumplimiento en fecha', D.k1.v, META.k1, `${D.k1.a} de ${D.k1.b} actividades a tiempo`, !D.k1.b)}${kt(2, 'Salud del portafolio', D.k2.v, META.k2, `${D.k2.tiempo} en tiempo y ${D.k2.venc} vencidas`, !D.k2.activos)}
           ${kt(3, 'Tasa de implementación', D.k3.v, META.k3, `${D.k3.a} de ${D.k3.b} proyectos terminados en el mes ya en implementación`, !D.k3.b)}${kt(4, 'Impacto validado', D.k4.v, META.k4, `${D.k4.a} de ${D.k4.b} proyectos terminados en el mes con impacto validado`, !D.k4.b)}</div></div>
-        <div class="dz-p"><span class="dz-pt">Flujo general acumulado</span>${chev(fa)}<span class="dz-pt" style="margin-top:12px">Flujo general mensual</span>${chev(fm)}
-          <div class="dz-stg">${fa.map(([n], i) => `<div><span class="dz-si c${i}">${svgI(IC['s' + (i + 1)])}</span><b><span class="lg">${n}</span><span class="shn">${['Solicitudes', 'Aprobados', 'Ejecución', 'Implementados', 'Validados'][i]}</span></b></div>`).join('')}</div></div>
+        <div class="dz-p"><span class="dz-pt">Flujo general acumulado</span>${chev(fa, 'a')}<span class="dz-pt" style="margin-top:12px">Flujo general mensual</span>${chev(fm, 'm')}
+          <div class="dz-stg">${fa.map(([n], i) => `<div data-fl="a${i}" role="button" tabindex="0"><span class="dz-si c${i}">${svgI(IC['s' + (i + 1)])}</span><b><span class="lg">${n}</span><span class="shn">${['Solicitudes', 'Aprobados', 'Ejecución', 'Implementados', 'Validados'][i]}</span></b></div>`).join('')}</div></div>
       </div>
       <div class="dz-r2">
         <div class="dz-p"><div class="dz-ph"><span class="dz-pt">Salud del portafolio</span><span class="dz-sub">Proyectos y actividades</span></div>
-          <div class="dz-fun">${[['Activos', fun[0], 'f0'], ['En tiempo', fun[1], 'f1'], ['Vencidos', fun[2], 'f2']].map(([n, v, c]) => `<div class="dz-fr"><div class="dz-fz ${c}"><span>${n}</span></div><b class="dz-fn ${c}">${v}</b><em>${pct(v, fun[0])}%</em></div>`).join('')}</div>
+          <div class="dz-fun">${[['Activos', fun[0], 'f0'], ['En tiempo', fun[1], 'f1'], ['Vencidos', fun[2], 'f2']].map(([n, v, c]) => `<div class="dz-fr" data-sp="${c.slice(1)}" role="button" tabindex="0"><div class="dz-fz ${c}"><span>${n}</span></div><b class="dz-fn ${c}">${v}</b><em>${pct(v, fun[0])}%</em></div>`).join('')}</div>
           <p class="dz-note">Salud combinada: <b>${pct(fun[1], fun[0])}%</b> en tiempo. El KPI 2 se calcula solo con actividades (<b>${D.k2.v}%</b>).</p></div>
         <div class="dz-p"><span class="dz-pt">Distribución del portafolio</span><div class="dz-dist">${donut(dist, totD).replace('activos</text>', 'activos</text>')}
-          <div class="dz-dl">${dist.map(x => `<div><i style="background:${x.c}"></i><span>${x.n}</span><b>${x.v}</b><em>${pct(x.v, totD)}%</em></div>`).join('')}</div></div></div>
+          <div class="dz-dl">${dist.map(x => `<div data-ds="${esc(x.n)}" role="button" tabindex="0"><i style="background:${x.c}"></i><span>${x.n}</span><b>${x.v}</b><em>${pct(x.v, totD)}%</em></div>`).join('')}</div></div></div>
       </div>
       <div class="dz-p"><div class="dz-ph"><span class="dz-pt">Desglose de proyectos</span><span class="dz-sub">${desg.length} proyecto(s) activos</span></div>
         <div class="dz-tw"><table class="dz-tab"><thead><tr><th class="c">No.</th><th>Proyecto</th><th class="c">Actividades</th><th class="c">Terminadas</th><th>Avance</th></tr></thead><tbody>
         ${desg.map((d, i) => `<tr data-pj="${d.p.id}"><td class="c">${i + 1}</td><td><span class="dz-pn"><i style="background:${d.p.c}"></i>${esc(d.p.n)}</span></td><td class="c"><b>${d.n}</b></td><td class="c"><b>${d.t}</b></td><td><div class="dz-av"><div class="dz-bar"><i style="width:${Math.max(d.v, 2)}%;background:${d.p.c}"></i></div><b>${d.v}%</b></div></td></tr>`).join('') || '<tr><td colspan="5" class="c">Sin proyectos activos.</td></tr>'}</tbody></table></div></div>
     </section>
-    <p class="note">Pasa el cursor sobre cada KPI para ver su detalle. Lo que no tiene fecha de entrega dentro del mes pasa al flujo acumulado al cerrar el mes.</p>`;
+    <p class="note">Da clic en cada KPI, etapa del flujo, nivel de salud o tipo de la distribución para ver cómo se calcula y qué se está contando. La administradora maestra no impacta los KPIs, el flujo, la salud ni la distribución del portafolio. Lo que no tiene fecha de entrega dentro del mes pasa al flujo acumulado al cerrar el mes.</p>`;
   const g = x => document.getElementById(x);
   (g('as') || {}).onchange = e => { S.yo = e.target.value; render(); };
   g('dp').onclick = () => { FD.mo--; render(); }; g('dt').onclick = () => { FD.mo = 0; render(); }; g('dn').onclick = () => { if (FD.mo < 0) { FD.mo++; render(); } };
@@ -945,6 +1041,9 @@ function renderDash() {
         desg: desg.map(d => ({ n: d.p.n, c: d.p.c, act: d.n, ter: d.t, av: d.v })) };
       try { await DB.funcion('indicadores', payload); closeSheet(); toast('Reporte de indicadores enviado con el Excel adjunto.'); } catch (e) { bt.disabled = false; bt.textContent = 'Enviar'; toast(e.message); } }; };
   document.querySelectorAll('.dz-tab [data-pj]').forEach(r => r.onclick = () => proyecto(r.dataset.pj));
+  const clic = (sel, fn) => document.querySelectorAll(sel).forEach(el => { el.onclick = () => fn(el); el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(el); } }; });
+  clic('[data-fl]', el => detalleFlujo(el.dataset.fl, IA, IM, D, mesTxt)); clic('[data-sp]', el => detalleSalud(+el.dataset.sp, pAct, D, mesTxt)); clic('[data-ds]', el => detalleDist(el.dataset.ds, pAct, mesTxt));
+  document.querySelectorAll('.dz-k[data-kd]').forEach(el => { el.onclick = () => detalleKPI(el.dataset.kd, D, mesTxt); el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); detalleKPI(el.dataset.kd, D, mesTxt); } }; });
 }
 function junta(D) {
   const ws = lunes(HOY), we = add(ws, 6), acts = D.acts;
@@ -972,7 +1071,7 @@ const FIx = { tab: 'Abiertas', area: '', resp: '', sup: '', todo: false };
 const dtTxt = s => s ? `${fs(s.slice(0, 10))} · ${s.slice(11, 16)}` : '—';
 const nowDT = () => { const d = new Date(); return `${HOY}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 const indVenc = a => a.st !== 'Terminado' && !['Necesita revisión'].includes(a.st) && a.fH < nowDT();
-const ICOL = { 'Pendiente': '#8A9BA6', 'En progreso': '#D99A12', 'Necesita revisión': '#3C74D6', 'Requiere ajustes': '#E86A17', 'Terminado': '#2E9E62' };
+const ICOL = { 'Pendiente': '#8FA192', 'En progreso': '#D99A12', 'Necesita revisión': '#3C74D6', 'Requiere ajustes': '#E86A17', 'Terminado': '#2E9E62' };
 const stChip = st => `<span class="ichip" style="--c:${ICOL[st]}">${st}</span>`;
 // Completar los datos de ejemplo con los campos de registro
 
@@ -1057,7 +1156,7 @@ function indDetalle(id) {
       <label class="f full"><span>¿Dónde está el entregable?</span><input class="in" id="d3" value="${esc(a.ubi || '')}" placeholder="Liga o ruta: Drive, correo enviado, plataforma"></label></div>
       <p class="sub">${a.sup ? `Al registrar la entrega, ${esc(PERS[a.aut].n)} recibirá la notificación para autorizarla.` : 'Al registrar la entrega, la actividad queda terminada.'}</p>
       <div class="sh-f"><button class="btn dark" id="dok">${a.sup ? 'Entregar para autorización' : 'Entregar y terminar'}</button></div></section>` : '';
-  openSheet(`<div class="sh-h"><span class="chip dark" style="--c:#8C2341">${esc(a.area)}</span>${stChip(a.st)}${a.aj.length ? `<span class="chip warn">${a.aj.length} ajuste(s)</span>` : ''}${X}</div>
+  openSheet(`<div class="sh-h"><span class="chip dark" style="--c:#5E9A22">${esc(a.area)}</span>${stChip(a.st)}${a.aj.length ? `<span class="chip warn">${a.aj.length} ajuste(s)</span>` : ''}${X}</div>
     <h2 class="ptitle">${esc(a.t)}</h2>${bloque}
     <div class="dl"><div><small>Quién solicita</small><b>${esc(a.sol)}</b></div><div><small>Responsable</small><b>${esc(PERS[a.r].n)}</b></div><div><small>Supervisión</small><b>${a.sup ? `Sí · autoriza ${esc(PERS[a.aut].n)}` : 'No requiere'}</b></div>
       <div><small>Se pidió</small><b>${dtTxt(a.fsolH)}</b></div><div><small>Entrega comprometida</small><b class="${indVenc(a) ? 'latet' : ''}">${dtTxt(a.fH)}</b></div><div><small>Se terminó</small><b>${a.st === 'Terminado' ? dtTxt(a.doneH) : '—'}</b></div></div>
@@ -1110,7 +1209,7 @@ function pendientesManana(k) {
   const man = add(HOY, 1);
   return [...A.filter(a => a.r === k && a.st !== 'Terminado' && a.f <= man).map(a => ({ t: a.t, f: a.f, h: a.h, p: pj(a.p).n })), ...IND.filter(a => a.r === k && a.st !== 'Terminado' && a.f <= man).map(a => ({ t: a.t, f: a.f, h: a.fH.slice(11, 16), p: 'Actividad individual' }))].sort((a, b) => (a.f + a.h).localeCompare(b.f + b.h));
 }
-const EVI = { ok: ['✓', '#2E9E62'], rev: ['⟳', '#3C74D6'], ini: ['▶', '#E86A17'], fin: ['■', '#3C74D6'], prog: ['●', '#D99A12'], ind: ['✓', '#C25B76'], inn: ['★', '#C9962B'], ini2: ['◎', '#3C74D6'] };
+const EVI = { ok: ['✓', '#2E9E62'], rev: ['⟳', '#3C74D6'], ini: ['▶', '#E86A17'], fin: ['■', '#3C74D6'], prog: ['●', '#D99A12'], ind: ['✓', '#5E9A22'], inn: ['★', '#C9962B'], ini2: ['◎', '#3C74D6'] };
 function cierreDia() {
   const k = S.yo;
   if (!esHabil(HOY)) return;
@@ -1118,7 +1217,7 @@ function cierreDia() {
   if (ya) { toast(`Ya enviaste tu reporte de hoy a las ${ya.h}.`); return; }
   const ev = eventosDelDia(k, HOY), pend = pendientesManana(k), horas = horasDia(k, HOY);
   const dest = Object.values(PERS).filter(p => p.admin && !p.off).map(p => p.n.split(' ')[0]).join(' y ') || 'las administradoras';
-  openSheet(`<div class="sh-h"><span class="medal sm" style="background:linear-gradient(135deg,#8C2341,#14394D)"><svg viewBox="0 0 24 24" style="fill:none;stroke:#fff;stroke-width:2"><path d="M4 6h16v12H4z"/><path d="M4 7l8 6 8-6"/></svg></span><h2>Reporte de cierre del día</h2>${X}</div>
+  openSheet(`<div class="sh-h"><span class="medal sm" style="background:linear-gradient(135deg,#8DC63F,#2A6243)"><svg viewBox="0 0 24 24" style="fill:none;stroke:#fff;stroke-width:2"><path d="M4 6h16v12H4z"/><path d="M4 7l8 6 8-6"/></svg></span><h2>Reporte de cierre del día</h2>${X}</div>
     <p class="sub">${DIA[new Date().getDay()].replace(/^./, c => c.toUpperCase())} ${fs(HOY)} · se enviará a ${esc(dest)}. Al enviarlo, tu día queda cerrado y solo se puede enviar un reporte por día.</p>
     <div class="dl"><div><small>Actividades registradas hoy</small><b>${ev.length}</b></div><div><small>Tiempo en plataforma hoy</small><b>${hfmt(horas)}</b></div><div><small>Pendientes para mañana</small><b>${pend.length}</b></div></div>
     <h3 class="sh3">Lo que realizaste hoy</h3>${ev.length ? `<div class="tlx">${ev.map(([t, x, d]) => `<div class="tx"><span class="tx-i" style="background:${EVI[t][1]}">${EVI[t][0]}</span><div><b>${esc(x)}</b>${d ? `<p>${esc(d)}</p>` : ''}</div><small></small></div>`).join('')}</div>` : '<div class="empty">La plataforma no registró movimientos hoy. Describe en los comentarios lo que realizaste.</div>'}
@@ -1230,11 +1329,11 @@ function renderAjustes() {
       <div class="f full"><span>Cuenta y notificaciones</span><small class="sub" style="display:block;margin:0 0 2px">Versión de la plataforma: ${esc((window.ID_CONFIG || {}).version || '')}</small><small class="sub" id="pstat" style="display:block;margin:0 0 6px">Revisando notificaciones…</small><div style="display:flex;gap:8px;flex-wrap:wrap">${maestra ? '<button type="button" class="btn sm" id="ppw">Cambiar mi contraseña</button>' : ''}<button type="button" class="btn sm" id="ppush">Activar notificaciones en este dispositivo</button><button type="button" class="btn sm" id="ptest">Enviar notificación de prueba</button><button type="button" class="btn sm" id="plog" style="color:var(--bad)">Cerrar sesión</button></div></div></div></div>
       <div class="sh-f"><button class="btn dark" id="psave">Guardar perfil</button></div></section>`;
   if (FA.tab === 'notif') body = `<section class="card"><div class="ch"><h3>Notificaciones del equipo</h3><span class="sub r">Obligatorias para todos; solo la administradora maestra las configura</span></div>
-      <table class="ntab"><thead><tr><th>Aviso</th><th>Lo recibe</th><th class="c">Correo</th><th class="c">En la plataforma</th></tr></thead><tbody>${NTIP.map(([k, n, quien]) => `<tr><td>${n}</td><td><span class="ichip" style="--c:${quien === 'Todos' ? '#14394D' : '#8C2341'}">${quien}</span></td>${[0, 1].map(i => `<td class="c"><label class="tg"><input type="checkbox" data-nt="${k}:${i}" ${CFG.notif[k][i] ? 'checked' : ''}><span></span></label></td>`).join('')}</tr>`).join('')}</tbody></table>
+      <table class="ntab"><thead><tr><th>Aviso</th><th>Lo recibe</th><th class="c">Correo</th><th class="c">En la plataforma</th></tr></thead><tbody>${NTIP.map(([k, n, quien]) => `<tr><td>${n}</td><td><span class="ichip" style="--c:${quien === 'Todos' ? '#2A6243' : '#5E9A22'}">${quien}</span></td>${[0, 1].map(i => `<td class="c"><label class="tg"><input type="checkbox" data-nt="${k}:${i}" ${CFG.notif[k][i] ? 'checked' : ''}><span></span></label></td>`).join('')}</tr>`).join('')}</tbody></table>
       <p class="sub" style="margin-top:10px">Los usuarios no pueden desactivar estos avisos. Los cambios aplican de inmediato para todo el equipo.</p></section>`;
   if (FA.tab === 'usuarios') body = `<section class="card"><div class="ch"><h3>Usuarios</h3><button class="btn dark sm r" id="uinv"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Crear usuario</button></div>
       <div class="tw"><table class="atab" style="min-width:720px"><thead><tr><th>Usuario</th><th>Rol</th><th>Tipo de usuario</th><th class="c">Activo</th><th></th></tr></thead><tbody>
-      ${Object.entries(PERS).map(([k, p]) => `<tr><td><span class="who">${av(k, 28)}<b>${esc(p.n)}</b></span></td><td>${esc(p.rol)}</td><td>${p.maestra ? '<span class="ichip" style="--c:#8C2341">Administradora maestra</span>' : p.ext ? `<span class="ichip" style="--c:#5145CD">Área solicitante · ${esc(p.area)}</span>` : `<select class="fsel" data-ut="${k}">${['Usuario', 'Administradora'].map(t => `<option ${p.tipo === t ? 'selected' : ''}>${t}</option>`).join('')}</select>`}</td>
+      ${Object.entries(PERS).map(([k, p]) => `<tr><td><span class="who">${av(k, 28)}<b>${esc(p.n)}</b></span></td><td>${esc(p.rol)}</td><td>${p.maestra ? '<span class="ichip" style="--c:#5E9A22">Administradora maestra</span>' : p.ext ? `<span class="ichip" style="--c:#5145CD">Área solicitante · ${esc(p.area)}</span>` : `<select class="fsel" data-ut="${k}">${['Usuario', 'Administradora'].map(t => `<option ${p.tipo === t ? 'selected' : ''}>${t}</option>`).join('')}</select>`}</td>
         <td class="c">${p.maestra ? '—' : `<label class="tg"><input type="checkbox" data-ua="${k}" ${p.off ? '' : 'checked'}><span></span></label>`}</td><td>${p.maestra ? '' : `<button class="btn sm" data-ue="${k}">Editar</button>`}</td></tr>`).join('')}</tbody></table></div>
       <p class="sub" style="margin-top:10px">Un usuario inactivo ya no puede entrar a la plataforma, pero su historial se conserva.</p></section>
     <section class="card"><div class="ch"><h3>Permisos por tipo de usuario</h3></div><div class="tw"><table class="atab ptab"><thead><tr><th>Permiso</th><th class="c">Administradora maestra</th><th class="c">Administradora</th><th class="c">Usuario</th></tr></thead><tbody>
@@ -1245,13 +1344,13 @@ function renderAjustes() {
   if (FA.tab === 'cat') { const cats = [['Tipos de proyecto', TIPOS], ['Instituciones', INSTS], ['Áreas solicitantes', AREAS], ['Medios de entrega', MEDIOS_E], ['Medios de retroalimentación', MEDIOS]];
     body = `<div class="catg">${cats.map(([n, arr], ci) => `<section class="card"><div class="ch"><h3>${n}</h3><span class="badge r">${arr.length}</span></div><div class="catl">${arr.map((x, i) => `<span class="cat">${esc(x)}<button data-cdel="${ci}:${i}" aria-label="Quitar">✕</button></span>`).join('')}</div><div class="addrow"><input class="in" data-cin="${ci}" placeholder="Agregar"><button class="btn sm" data-cadd="${ci}">Agregar</button></div></section>`).join('')}</div>`;
     S._cats = cats; }
-  if (FA.tab === 'rep') body = `<section class="card"><div class="ch"><h3>Agenda del día</h3><span class="ichip r" style="--c:#8C2341">Lunes a viernes</span></div><div class="fg">
+  if (FA.tab === 'rep') body = `<section class="card"><div class="ch"><h3>Agenda del día</h3><span class="ichip r" style="--c:#5E9A22">Lunes a viernes</span></div><div class="fg">
       <label class="f"><span>Hora de envío</span><input class="in" type="time" id="ra" value="${CFG.horaAgenda}"></label><div class="f"><span>Días</span><div class="ro">Lunes a viernes</div></div></div>
       <table class="ntab" style="margin-top:12px"><thead><tr><th>Quién</th><th>Recibe</th></tr></thead><tbody>
         <tr><td><b>Todos los integrantes</b></td><td>Correo individual con sus actividades de hoy, sus vencidas, sus ajustes por atender y lo que debe revisar o autorizar.</td></tr>
         <tr><td><b>Fernanda</b></td><td>Su correo individual y, además, la <b>agenda del equipo</b> con las actividades de hoy de todos, incluida Ximena.</td></tr>
         <tr><td><b>Ximena</b></td><td>Su correo individual y, además, la <b>agenda de los colaboradores</b>, sin incluir a Fernanda.</td></tr></tbody></table></section>
-    <section class="card"><div class="ch"><h3>Reporte de cierre del día</h3><span class="ichip r" style="--c:#8C2341">Lunes a viernes</span></div><div class="fg">
+    <section class="card"><div class="ch"><h3>Reporte de cierre del día</h3><span class="ichip r" style="--c:#5E9A22">Lunes a viernes</span></div><div class="fg">
       <label class="f"><span>Hora del envío automático</span><input class="in" type="time" id="rh" value="${CFG.horaRep}"></label><div class="f"><span>Días</span><div class="ro">Lunes a viernes</div></div>
       <div class="f full"><span>Quién recibe los reportes</span><div class="ro" style="height:auto;padding:10px 12px;display:block;font-weight:500">Todos los reportes de cierre, incluidos los de Fernanda y Ximena, llegan a Fernanda y a Ximena.</div></div></div>
       <p class="sub">Si alguien no envía su reporte a esta hora, la plataforma envía automáticamente el resumen del día indicando que no lo mandó. Los integrantes no ven este aviso.</p></section>
@@ -1293,7 +1392,7 @@ const esExt = k => !!(PERS[k] && PERS[k].ext);
 const proysArea = k => PROY.filter(p => p.area === PERS[k].area || (p.inv || []).includes(k));
 const entregablesDe = p => A.filter(a => a.p === p.id && a.val);
 const extEst = a => !a.ext ? (a.st === 'Terminado' ? 'Aprobado' : 'Próximo') : a.ext.st;
-const EXC = { 'Próximo': ['#8A9BA6', 'Próximo'], 'Por validar': ['#3C74D6', 'Por revisar'], 'Aprobado': ['#2E9E62', 'Aprobado'], 'Cambios': ['#E86A17', 'Cambios solicitados'] };
+const EXC = { 'Próximo': ['#8FA192', 'Próximo'], 'Por validar': ['#3C74D6', 'Por revisar'], 'Aprobado': ['#2E9E62', 'Aprobado'], 'Cambios': ['#E86A17', 'Cambios solicitados'] };
 const exChip = a => { const e = EXC[extEst(a)]; return `<span class="ichip" style="--c:${e[0]}">${e[1]}</span>`; };
 const porRevisarDe = k => proysArea(k).flatMap(p => entregablesDe(p).filter(a => a.ext && a.ext.st === 'Por validar').map(a => ({ a, p })));
 const retroPend = k => proysArea(k).filter(p => p.est === 'Terminado' && !(p.imp && p.imp.final));
@@ -1307,8 +1406,8 @@ function renderAcInicio() {
   document.getElementById('main').innerHTML = `
     <div class="top"><h1>Inicio</h1><span class="date">${DIA[d.getDay()].replace(/^./, c => c.toUpperCase())} ${d.getDate()} de ${MES[d.getMonth()]}, ${d.getFullYear()}</span><div class="acts">${verComo()}</div></div>
     <section class="band"><div><small>Área ${esc(yo.area)} · Innovación &amp; Disrupción</small><h2>${sal}, ${esc(yo.n.split(' ')[0])}. Así van los proyectos de tu área.</h2></div>
-      <div class="kp"><div class="kpi"><div class="l">Proyectos activos</div><b>${act.length}</b><em>de tu área</em></div><div class="kpi"><div class="l">Por revisar</div><b style="color:${rev.length ? '#8C2341' : ''}">${rev.length}</b><em>entregables esperan tu visto bueno</em></div><div class="kpi"><div class="l">Terminados</div><b>${ps.filter(p => p.est === 'Terminado').length}</b><em>${ret.length} esperan tu retroalimentación</em></div></div></section>
-    ${rev.length ? `<section class="card acrev"><div class="ch"><h3>Entregables por revisar</h3><span class="badge r" style="background:#F4E4EA;color:#8C2341">${rev.length}</span></div><div class="rows">${rev.map(({ a, p }) => `<div class="rw"><span class="okc" style="background:#3C74D6;color:#fff">!</span><div style="min-width:0"><div class="t">${esc(a.t)}</div><div class="m">${esc(p.n)} · enviado el ${fs(a.ext.fenv)}${diasEntre(a.ext.fenv, HOY) >= 3 ? ` · <span class="lt">${diasEntre(a.ext.fenv, HOY)} días esperando</span>` : ''}</div></div><button class="btn dark sm" data-acr="${a.id}">Revisar</button></div>`).join('')}</div></section>` : ''}
+      <div class="kp"><div class="kpi"><div class="l">Proyectos activos</div><b>${act.length}</b><em>de tu área</em></div><div class="kpi"><div class="l">Por revisar</div><b style="color:${rev.length ? '#4A7A17' : ''}">${rev.length}</b><em>entregables esperan tu visto bueno</em></div><div class="kpi"><div class="l">Terminados</div><b>${ps.filter(p => p.est === 'Terminado').length}</b><em>${ret.length} esperan tu retroalimentación</em></div></div></section>
+    ${rev.length ? `<section class="card acrev"><div class="ch"><h3>Entregables por revisar</h3><span class="badge r" style="background:#EEF7E2;color:#4A7A17">${rev.length}</span></div><div class="rows">${rev.map(({ a, p }) => `<div class="rw"><span class="okc" style="background:#3C74D6;color:#fff">!</span><div style="min-width:0"><div class="t">${esc(a.t)}</div><div class="m">${esc(p.n)} · enviado el ${fs(a.ext.fenv)}${diasEntre(a.ext.fenv, HOY) >= 3 ? ` · <span class="lt">${diasEntre(a.ext.fenv, HOY)} días esperando</span>` : ''}</div></div><button class="btn dark sm" data-acr="${a.id}">Revisar</button></div>`).join('')}</div></section>` : ''}
     <div class="row2">
       <section class="card"><div class="ch"><h3>Proyectos de tu área</h3><button class="btn sm r" id="acall">Ver todos</button></div>${act.length ? act.map(p => { const v = avance(p); return `<button class="acp" data-acp="${p.id}" style="--c:${p.c}"><div class="acp-h"><i></i><b>${esc(p.n)}</b><em>${v}%</em></div><div class="pbar"><i style="width:${Math.max(v, 2)}%;background:${p.c}"></i></div><small>Compromiso ${fs(p.comp)} · ${entregablesDe(p).filter(a => extEst(a) === 'Aprobado').length} de ${entregablesDe(p).length} entregables aprobados</small></button>`; }).join('') : '<div class="empty">Tu área no tiene proyectos activos.</div>'}</section>
       <section class="card"><div class="ch"><h3>Próximas entregas para tu revisión</h3></div>${prox.length ? `<div class="rows">${prox.map(({ a, p }) => `<div class="rw"><span class="okc pen">–</span><div style="min-width:0"><div class="t">${esc(a.t)}</div><div class="m"><b>${fs(a.f)}</b> · ${esc(p.n)}</div></div></div>`).join('')}</div>` : '<div class="empty">Sin entregas programadas.</div>'}
@@ -1428,7 +1527,7 @@ function menuMas(ids) {
     <div class="mas-p">${av(S.yo, 46)}<div><b>${esc(yo.n)}</b><small>${esc(yo.rol)} · ${esc(yo.tipo)}</small></div></div>
     <div class="mas-l">${ids.map(id => { const b = document.getElementById(id), lab = [...b.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim(), bd = b.querySelector('.b'); return `<button data-mas="${id}">${b.querySelector('svg').outerHTML}<span>${esc(lab)}</span>${bd && bd.style.display !== 'none' ? `<i>${bd.textContent}</i>` : ''}<em>›</em></button>`; }).join('')}</div>
     <button class="btn" id="maslog" style="width:100%;margin-top:10px;justify-content:center;color:var(--bad)">Cerrar sesión</button>
-    ${cierre ? (r && !r.auto ? `<div class="cd-in done" style="margin-top:12px"><b>Día cerrado ✓</b><small>Reporte enviado a las ${r.h}.</small></div>` : '<button class="btn dark" id="masrep" style="width:100%;margin-top:12px;justify-content:center;background:#8C2341;border-color:#8C2341">Enviar reporte</button>') : ''}`);
+    ${cierre ? (r && !r.auto ? `<div class="cd-in done" style="margin-top:12px"><b>Día cerrado ✓</b><small>Reporte enviado a las ${r.h}.</small></div>` : '<button class="btn dark" id="masrep" style="width:100%;margin-top:12px;justify-content:center;background:#8DC63F;border-color:#8DC63F;color:#14321F">Enviar reporte</button>') : ''}`);
   document.querySelectorAll('[data-mas]').forEach(b => b.onclick = () => { closeSheet(); document.getElementById(b.dataset.mas).click(); });
   const mr = document.getElementById('masrep'); if (mr) mr.onclick = () => { closeSheet(); cierreDia(); };
   document.getElementById('maslog').onclick = salir;
@@ -1507,13 +1606,13 @@ async function cargar() {
     tabla('actividades'), tabla('ajustes', x => x.order('created_at')), tabla('ext_revisiones', x => x.order('created_at')), tabla('individuales'), tabla('reportes_cierre'),
     tabla('innovaciones'), tabla('innovacion_comentarios', x => x.order('created_at')), tabla('iniciativas'), tabla('ini_acciones', x => x.order('orden')), tabla('programas'), tabla('tiempo_plataforma')]);
   vaciar(PERS);
-  perf.forEach(p => PERS[p.id] = { n: p.nombre || p.email, rol: p.rol || '', tipo: TIPO_LABEL[p.tipo], t: p.tipo, admin: ['maestra', 'admin'].includes(p.tipo), maestra: p.tipo === 'maestra', ext: p.tipo === 'area', area: p.area, c: p.color || '#14394D', off: !p.activo, email: p.email, foto: p.foto || null, desde: p.created_at ? iso(new Date(p.created_at)) : null });
+  perf.forEach(p => PERS[p.id] = { n: p.nombre || p.email, rol: p.rol || '', tipo: TIPO_LABEL[p.tipo], t: p.tipo, admin: ['maestra', 'admin'].includes(p.tipo), maestra: p.tipo === 'maestra', ext: p.tipo === 'area', area: p.area, c: p.color || '#2A6243', off: !p.activo, email: p.email, foto: p.foto || null, desde: p.created_at ? iso(new Date(p.created_at)) : null });
   CATS = cats;
   const fill = (arr, t) => { const v = cats.filter(c => c.tipo === t).map(c => c.valor); arr.length = 0; arr.push(...v); };
   fill(TIPOS, 'tipo_proyecto'); fill(INSTS, 'institucion'); fill(AREAS, 'area'); fill(MEDIOS_E, 'medio_entrega'); fill(MEDIOS, 'medio_retro');
   if (cfg) { Object.assign(META, cfg.metas || {}); CFG.horaRep = cfg.hora_rep || CFG.horaRep; CFG.horaAgenda = cfg.hora_agenda || CFG.horaAgenda; Object.entries(cfg.notif || {}).forEach(([k, v]) => { if (CFG.notif[k]) CFG.notif[k] = v; }); }
   vaciar(PROY);
-  proys.forEach(p => PROY.push({ id: p.id, n: p.nombre, c: p.color || '#8C2341', comp: p.fcomp, fsol: p.fsol, tipo: p.tipo, inst: p.institucion, area: p.area, est: p.estado, fter: p.fter, foto: p.foto || null, creador: p.created_by,
+  proys.forEach(p => PROY.push({ id: p.id, n: p.nombre, c: p.color || '#8DC63F', comp: p.fcomp, fsol: p.fsol, tipo: p.tipo, inst: p.institucion, area: p.area, est: p.estado, fter: p.fter, foto: p.foto || null, creador: p.created_by,
     eq: peq.filter(x => x.proyecto_id === p.id).map(x => x.perfil_id),
     imp: p.imp_frec || p.imp_final ? { frec: p.imp_frec, medio: p.imp_medio, quien: p.imp_quien || '', com: p.imp_com || '', valor: p.imp_valor || '', impl: p.imp_impl, final: p.imp_final, por: p.imp_por, ffin: p.imp_ffin } : undefined }));
   vaciar(A);
@@ -1743,7 +1842,7 @@ async function quitarFoto(k) {
   if (PERS[k]) PERS[k].foto = null;
   if (previa && previa.includes('/avatares/')) SB.storage.from('avatares').remove([previa.split('/avatares/')[1]]).then(() => { }, () => { });
 }
-const fotoCampo = (k, id, nota) => `<div class="f full fotof"><span>Foto de perfil</span><div class="fotoup">${k && PERS[k] ? av(k, 64) : `<span class="av fotoprev" id="${id}prev" style="width:64px;height:64px;background:#C9D3DA"></span>`}
+const fotoCampo = (k, id, nota) => `<div class="f full fotof"><span>Foto de perfil</span><div class="fotoup">${k && PERS[k] ? av(k, 64) : `<span class="av fotoprev" id="${id}prev" style="width:64px;height:64px;background:#CED8CB"></span>`}
   <div><input type="file" id="${id}" accept="image/jpeg,image/png,image/webp" hidden><button type="button" class="btn sm" data-foto="${id}">${k && PERS[k] && PERS[k].foto ? 'Cambiar foto' : 'Subir foto'}</button>${k && PERS[k] && PERS[k].foto ? ` <button type="button" class="btn sm" id="${id}del" style="color:var(--bad)">Quitar</button>` : ''}<small class="sub" style="display:block;margin-top:4px">${nota || 'JPG o PNG. Se recorta en cuadrado automáticamente.'}</small></div></div></div>`;
 function enlazarFoto(id, alElegir) {
   const inp = document.getElementById(id); if (!inp) return;
@@ -1789,7 +1888,7 @@ function enlazarPortada(id, estado) {
   const del = document.getElementById(id + 'del'); if (del) del.onclick = () => { estado.blob = null; estado.quitar = true; estado.prev = null; pv().style.backgroundImage = ''; pv().innerHTML = ICO_IMG; del.remove(); };
 }
 async function guardarPortada(tabla, item, estado) { if (estado.blob) await subirPortada(tabla, item, estado.blob); else if (estado.quitar && item.foto) await quitarPortada(tabla, item); }
-const fondoFoto = (url, fuerte) => url ? `;background:linear-gradient(180deg,rgba(9,22,31,${fuerte ? '.08' : '.05'}),rgba(9,22,31,${fuerte ? '.35' : '.45'})),url('${esc(url)}') center/cover` : '';
+const fondoFoto = (url, fuerte) => url ? `;background:linear-gradient(180deg,rgba(26,63,43,${fuerte ? '.08' : '.05'}),rgba(26,63,43,${fuerte ? '.35' : '.45'})),url('${esc(url)}') center/cover` : '';
 const KPI_K = { 'Cumplimiento en fecha': 'k1', 'Salud del portafolio': 'k2', 'Tasa de implementación': 'k3', 'Impacto validado': 'k4' };
 function kpiActual(nombre) { const k = KPI_K[nombre]; if (!k) return ''; const mo = FD.mo; FD.mo = 0; const D = calcDash(); FD.mo = mo; const x = D[k], sin = k === 'k2' ? !x.activos : !x.b; return sin ? 'sin datos este mes' : `${x.v}% este mes · meta ${META[k]}%`; }
 function elegirDestino() {
