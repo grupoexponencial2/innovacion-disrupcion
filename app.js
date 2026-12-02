@@ -202,8 +202,8 @@ function gantt(p, xs) {
 }
 
 function proyecto(id) {
-  const p = PROY.find(x => x.id === id); if (!p) return;
-  const yo = PERS[S.yo], xs = A.filter(a => a.p === id), v = avance(p), totAj = xs.reduce((n, a) => n + nAj(a), 0);
+  const p = PROY.find(x => x.id === id); if (!p) return; if (S.ordP && S.ordP !== id) S.ordP = null;
+  const yo = PERS[S.yo], xs = A.filter(a => a.p === id).sort(ordAct), v = avance(p), totAj = xs.reduce((n, a) => n + nAj(a), 0);
   const card = a => { const u = ultimoAj(a), mia = a.sup === S.yo && a.st === 'Necesita revisión';
     return `<button class="kc ${a.st === 'Requiere ajustes' ? 'prio' : ''} ${mia ? 'rev' : ''}" data-ver="${a.id}"><div class="kc-h">${av(a.r, 22)}<span>${esc(PERS[a.r].n)}</span><span class="kd ${a.st !== 'Terminado' && a.f < HOY ? 'late' : ''}">${fs(a.f)} · ${a.h}</span></div>
       <div class="kt">${esc(a.t)}</div>${a.val ? `<div class="kval">${a.ext ? EXC[extEst(a)][1] : 'Validación del área'}</div>` : ''}<div class="km">Supervisa ${esc(PERS[a.sup].n)}${nAj(a) ? ` · <b class="kn">${nAj(a)} ajuste${nAj(a) > 1 ? 's' : ''}</b>` : ''}</div>
@@ -218,9 +218,26 @@ function proyecto(id) {
     ${esExt(S.yo) ? extBloque(p) : ''}
     <div class="sh3 row"><h3 class="sh3" style="margin:0">Cronograma general</h3><span class="sub">La línea marca hoy; la punteada, el compromiso</span></div>${gantt(p, xs)}
     <div class="sh3 row"><h3 class="sh3" style="margin:0">Actividades</h3><span class="sub">${esExt(S.yo) ? 'Avance del equipo por actividad. Abre una actividad para ver su detalle.' : 'Abre una actividad para actualizar su estatus, revisarla o registrar ajustes.'}</span>${puedeAgregarAct(p) ? '<button class="btn dark sm" id="anew"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Nueva actividad</button>' : ''}</div>
-    <div class="board">${COLS.map(([k, c]) => { const ys = xs.filter(a => a.st === k); return `<div class="bc ${k === 'Requiere ajustes' ? 'adjcol' : ''}" style="--c:${c}"><div class="bh"><i></i>${k}<span>${ys.length}</span></div>${ys.map(card).join('') || '<div class="bempty">Sin actividades</div>'}</div>`; }).join('')}</div>
+    <div class="board">${COLS.map(([k, c]) => { const pend = k === 'Pendiente', ys = xs.filter(a => a.st === k); if (pend) ys.sort(ordPend); const modo = pend && S.ordP === id;
+      return `<div class="bc ${k === 'Requiere ajustes' ? 'adjcol' : ''} ${modo ? 'ordmode' : ''}" style="--c:${c}"><div class="bh"><i></i>${k}<span>${ys.length}</span>${pend && (yo.admin || gestiona(p)) && ys.length > 1 ? `<button type="button" class="ordbtn" id="pord">${modo ? 'Listo' : 'Acomodar'}</button>` : ''}</div>${modo ? '<p class="ordtip">Arrastra los recuadros o usa las flechas para fijar el orden.</p>' + ys.map((a, i) => cardOrd(a, i, ys.length)).join('') : ys.map(card).join('') || '<div class="bempty">Sin actividades</div>'}</div>`; }).join('')}</div>
     ${gestiona(p) ? `<div class="sh-f">${PERS[S.yo].maestra ? '<button class="btn" id="pdel" style="margin-right:auto;color:var(--bad)">Eliminar proyecto</button>' : ''}<button class="btn" id="pedit">Editar proyecto</button><button class="btn dark" id="pend">${p.est === 'Activo' ? 'Marcar como terminado' : 'Reactivar proyecto'}</button></div>` : ''}`, true);
   document.getElementById('sheet').querySelectorAll('[data-ver]').forEach(b => b.onclick = () => actividad(b.dataset.ver));
+  // Acomodar el orden de la columna Pendiente
+  const reabrir = () => { const sh = document.getElementById('sheet'), y = sh.scrollTop; proyecto(id); sh.scrollTop = y; };
+  if (document.getElementById('pord')) document.getElementById('pord').onclick = () => { S.ordP = S.ordP === id ? null : id; if (!S.ordP) toast('Orden guardado'); reabrir(); };
+  const mover = (aid, dest) => { const ys = xs.filter(a => a.st === 'Pendiente').sort(ordPend), i = ys.findIndex(a => a.id === aid); if (i < 0 || dest < 0 || dest >= ys.length || dest === i) return;
+    const [m] = ys.splice(i, 1); ys.splice(dest, 0, m); const cambio = ys.filter((a, j) => a.o !== j + 1); ys.forEach((a, j) => { a.o = j + 1; });
+    guardar(() => Promise.all(cambio.map(a => DB.orden(a)))); reabrir(); };
+  const posP = aid => xs.filter(a => a.st === 'Pendiente').sort(ordPend).findIndex(a => a.id === aid);
+  document.querySelectorAll('#sheet [data-up]').forEach(b => b.onclick = () => mover(b.dataset.up, posP(b.dataset.up) - 1));
+  document.querySelectorAll('#sheet [data-dn]').forEach(b => b.onclick = () => mover(b.dataset.dn, posP(b.dataset.dn) + 1));
+  document.querySelectorAll('#sheet [data-ord]').forEach(el => {
+    el.ondragstart = e => { e.dataTransfer.setData('text/plain', el.dataset.ord); e.dataTransfer.effectAllowed = 'move'; el.classList.add('drag'); };
+    el.ondragend = () => el.classList.remove('drag');
+    el.ondragover = e => { e.preventDefault(); el.classList.add('over'); };
+    el.ondragleave = () => el.classList.remove('over');
+    el.ondrop = e => { e.preventDefault(); el.classList.remove('over'); const aid = e.dataTransfer.getData('text/plain'); if (aid && aid !== el.dataset.ord) mover(aid, posP(el.dataset.ord)); };
+  });
   document.querySelectorAll('#sheet [data-acr]').forEach(b => b.onclick = () => acRevisar(b.dataset.acr));
   document.querySelectorAll('#sheet [data-acf]').forEach(b => b.onclick = () => acRetro(b.dataset.acf));
   if (document.getElementById('pedit')) document.getElementById('pedit').onclick = () => proyectoForm(p);
@@ -241,10 +258,15 @@ const campos = (a, editable, p) => `
   <label class="f full chk2"><input type="checkbox" id="xv" ${a.val ? 'checked' : ''} ${editable && gestiona(p) ? '' : 'disabled'}><span>Requiere validación del área solicitante (${esc(p.area)})${a.ext ? ` · estado: ${EXC[extEst(a)][1].toLowerCase()}` : ''}</span></label>`;
 const leer = a => { const g = id => document.getElementById(id); if (g('xr')) a.r = g('xr').value; a.sup = g('xs').value; a.ini = g('xi').value; a.f = g('xf').value; a.h = g('xh').value; a.ent = g('xe').value.trim(); a.ubi = g('xu').value.trim(); a.notas = g('xn').value.trim(); if (g('xv')) a.val = g('xv').checked; };
 
+// Orden de actividades por nombre, respetando la numeración (1.-, 2.-, … 10.-)
+const ordAct = (a, b) => String(a.t || '').localeCompare(String(b.t || ''), 'es', { numeric: true, sensitivity: 'base' });
+// En Pendiente manda el orden que acomodó el equipo; lo que no tiene orden va después, por nombre
+const ordPend = (a, b) => (a.o ?? 1e9) - (b.o ?? 1e9) || ordAct(a, b);
+const cardOrd = (a, i, n) => `<div class="kc ord" draggable="true" data-ord="${a.id}"><span class="ordn">${i + 1}</span><div class="ordt"><div class="kt">${esc(a.t)}</div><div class="km">${PERS[a.r] ? esc(PERS[a.r].n) : ''} · ${fs(a.f)}</div></div><div class="ordb"><button type="button" data-up="${a.id}" ${i ? '' : 'disabled'} aria-label="Subir">↑</button><button type="button" data-dn="${a.id}" ${i < n - 1 ? '' : 'disabled'} aria-label="Bajar">↓</button></div></div>`;
 function actividad(id) {
   const a = A.find(x => x.id === id), p = pj(a.p), yo = PERS[S.yo];
   const esResp = a.r === S.yo, esSup = a.sup === S.yo, edit = (esResp || yo.admin || gestionaAct(a)) && a.st !== 'Terminado' && a.st !== 'Requiere ajustes';
-  const u = ultimoAj(a);
+  const u = ultimoAj(a), editNom = edit || yo.admin || gestiona(p) || a.creador === S.yo;
   let bloque = '';
   if (a.st === 'Necesita revisión' && esSup) bloque = `<section class="revbox"><h3>Revisión</h3><p class="sub">${esc(PERS[a.r].n)} envió esta actividad a revisión${nAj(a) ? ` (vuelta ${nAj(a) + 1})` : ''}. Revisa el entregable y decide.</p>
       <details class="drop" id="ajd"><summary>Requiere ajustes</summary><label class="f full"><span>Ajustes necesarios</span><textarea class="in" id="ajt" rows="5" placeholder="Anota todos los ajustes: qué corregir y cómo saber que quedó bien."></textarea></label><div class="sh-f" style="margin-top:10px"><button class="btn warn" id="dev">Devolver</button></div></details>
@@ -256,14 +278,17 @@ function actividad(id) {
   openSheet(`<div class="sh-h"><span class="chip dark" style="--c:${p.c}">${esc(p.n)}</span>${nAj(a) ? `<span class="chip warn">${nAj(a)} ajuste${nAj(a) > 1 ? 's' : ''}</span>` : ''}${X}</div><h2 class="ptitle">${esc(a.t)}</h2>
     ${bloque}
     <div class="fg">
+      ${editNom ? `<label class="f full"><span>Nombre de la actividad</span><input class="in" id="xt" value="${esc(a.t)}" placeholder="Ej. 1.- Diagnóstico inicial"></label>` : ''}
       <label class="f full"><span>Estatus</span>${edit && esResp || edit && (yo.admin || gestionaAct(a)) ? `<div class="opts" id="xst">${['Pendiente', 'En progreso', 'Necesita revisión'].map(s => `<button type="button" class="opt ${a.st === s ? 'on' : ''}" data-s="${s}">${s}</button>`).join('')}</div>` : `<div class="ro">${a.st}</div>`}</label>
       ${campos(a, edit, p)}</div>
     <h3 class="sh3">Historial de ajustes · ${nAj(a)}</h3>${nAj(a) ? `<div class="hist">${a.aj.map((j, i) => `<div class="hi"><b>Ajuste ${i + 1}${j.area ? ' del área solicitante' : ''} · ${esc(PERS[j.sol].n)}, ${fs(j.f)}</b><p>${esc(j.com)}</p><small>Inicio ${fdt(j.ini)} · Entrega ${fdt(j.fin)}</small></div>`).join('')}</div>` : '<div class="empty">Esta actividad no ha requerido ajustes.</div>'}
-    <div class="sh-f"><button class="btn" id="back">Volver al proyecto</button>${edit ? '<button class="btn dark" id="save">Guardar</button>' : ''}</div>`, true);
+    <div class="sh-f"><button class="btn" id="back">Volver al proyecto</button>${edit || editNom ? '<button class="btn dark" id="save">Guardar</button>' : ''}</div>`, true);
   const g = id2 => document.getElementById(id2);
   document.querySelectorAll('#xst .opt').forEach(b => b.onclick = () => document.querySelectorAll('#xst .opt').forEach(x => x.classList.toggle('on', x === b)));
   g('back').onclick = () => proyecto(p.id);
-  if (g('save')) g('save').onclick = () => { const antes = a.st; leer(a); const st = document.querySelector('#xst .opt.on'); if (st) a.st = st.dataset.s; guardar(() => DB.actividad(a));
+  if (g('save')) g('save').onclick = () => { const nom = g('xt') ? g('xt').value.trim() : a.t; if (!nom) { toast('Escribe el nombre de la actividad.'); return; }
+    if (!edit) { a.t = nom; guardar(() => DB.actividad(a)); toast('Nombre actualizado'); render(); proyecto(p.id); return; }
+    a.t = nom; const antes = a.st; leer(a); const st = document.querySelector('#xst .opt.on'); if (st) a.st = st.dataset.s; guardar(() => DB.actividad(a));
     if (a.st === 'Necesita revisión' && antes !== 'Necesita revisión') notifica(a.sup, `"${a.t}" está lista para revisión.`); else toast('Actividad guardada');
     render(); proyecto(p.id); };
   if (g('term')) g('term').onclick = () => { a.st = 'Terminado'; a.fdone = HOY; guardar(() => DB.estado('actividades', a.id, 'Terminado')); if (a.val) { a.ext = { st: 'Por validar', fenv: HOY }; const k = Object.keys(PERS).find(x => PERS[x].ext && PERS[x].area === p.area); toast(`Aprobada internamente y enviada a revisión de ${k ? PERS[k].n : 'el área'} (${p.area}).`); } else notifica(a.r, `"${a.t}" fue aprobada y marcada como terminada.`); render(); proyecto(p.id); };
@@ -281,7 +306,7 @@ function actividad(id) {
 function actividadForm(p) {
   const a = { r: gestiona(p) ? (p.eq.find(k => !PERS[k].admin) || p.eq[0]) : S.yo, sup: gestiona(p) ? S.yo : (p.eq.find(k => PERS[k] && PERS[k].admin && k !== S.yo) || S.yo), ini: HOY, f: add(HOY, 5), h: '17:00', ent: '', ubi: '', notas: '' };
   openSheet(`<div class="sh-h"><h2>Nueva actividad</h2>${X}</div><p class="sub">${esc(p.n)} · inicia como Pendiente.</p>
-    <div class="fg"><label class="f full"><span>Actividad</span><input class="in" id="at"></label>
+    <div class="fg"><label class="f full"><span>Actividad</span><input class="in" id="at" placeholder="Ej. 1.- Diagnóstico inicial"></label><p class="sub" style="grid-column:1/-1;margin:-4px 0 0">Las actividades se ordenan por nombre; numéralas (1.-, 2.-, 3.-) para fijar el orden.</p>
       <label class="f"><span>Responsable</span><select class="in" id="xr">${p.eq.map(k => `<option value="${k}" ${a.r === k ? 'selected' : ''}>${PERS[k].n}</option>`).join('')}</select></label>
       ${campos(a, true, p).replace(/<label class="f"><span>Responsable<\/span>[\s\S]*?<\/label>/, '')}</div>
     <div class="sh-f"><button class="btn" id="ac">Cancelar</button><button class="btn dark" id="aok">Agregar actividad</button></div>`);
@@ -1616,7 +1641,7 @@ async function cargar() {
     eq: peq.filter(x => x.proyecto_id === p.id).map(x => x.perfil_id),
     imp: p.imp_frec || p.imp_final ? { frec: p.imp_frec, medio: p.imp_medio, quien: p.imp_quien || '', com: p.imp_com || '', valor: p.imp_valor || '', impl: p.imp_impl, final: p.imp_final, por: p.imp_por, ffin: p.imp_ffin } : undefined }));
   vaciar(A);
-  acts.forEach(a => A.push({ id: a.id, p: a.proyecto_id, t: a.titulo, r: a.responsable, sup: a.supervisor || a.responsable, ini: a.inicio || a.entrega, f: a.entrega, h: (a.hora || '17:00').slice(0, 5), st: a.estado,
+  acts.forEach(a => A.push({ id: a.id, p: a.proyecto_id, t: a.titulo, r: a.responsable, sup: a.supervisor || a.responsable, ini: a.inicio || a.entrega, f: a.entrega, h: (a.hora || '17:00').slice(0, 5), st: a.estado, o: a.orden ?? null,
     ent: a.entregable || '', ubi: a.ubicacion || '', notas: a.notas || '', val: a.requiere_val, ext: a.ext_estado ? { st: a.ext_estado === 'Aprobado' ? 'Aprobado' : a.ext_estado, fenv: a.ext_fenv } : null,
     extH: revs.filter(r => r.actividad_id === a.id).map(r => ({ ok: r.aprobado, f: r.fecha, com: r.comentario || '', por: r.por })),
     fdone: a.fdone ? iso(new Date(a.fdone)) : null, creador: a.created_by || null, aj: ajs.filter(j => j.actividad_id === a.id).map(mapAj) }));
@@ -1660,6 +1685,7 @@ const DB = {
     if (!nuevo) { if (!gestionaAct(a)) { delete row.proyecto_id; delete row.responsable; delete row.requiere_val; } else if (!PERS[S.yo].admin) delete row.proyecto_id; }
     return nuevo ? q(SB.from('actividades').insert({ id: a.id, ...row })) : q(SB.from('actividades').update(row).eq('id', a.id));
   },
+  orden: a => q(SB.from('actividades').update({ orden: a.o }).eq('id', a.id)),
   estado: (tabla, id, estado, extra = {}) => q(SB.from(tabla).update({ estado, ...extra }).eq('id', id)),
   ajuste: (j, campo, id) => q(SB.from('ajustes').insert({ id: j.id, [campo]: id, solicitado_por: S.yo, fecha: j.f, comentario: j.com, del_area: !!j.area })),
   ajusteFechas: j => q(SB.from('ajustes').update({ inicio: tsz(j.ini), fin: tsz(j.fin) }).eq('id', j.id)),
@@ -1771,7 +1797,7 @@ const authBox = document.getElementById('auth');
 function pantallaAcceso(modo, msg) {
   document.body.classList.add('sin-sesion');
   const t = { entrar: ['Entrar', 'Escribe tu correo y contraseña.'], olvido: ['Recuperar contraseña', 'Te enviaremos un correo para crear una nueva contraseña.'], crear: ['Crea tu contraseña', 'Elige una contraseña para entrar a la plataforma.'] }[modo];
-  authBox.innerHTML = `<div class="au-card"><div class="au-logo"><img src="icono-192.png" alt=""></div><h1>Innovación &amp; Disrupción</h1><p class="au-sub">Grupo Exponencial</p>
+  authBox.innerHTML = `<div class="au-card"><div class="au-logo"><img src="icono-v2-192.png" alt=""></div><h1>Innovación &amp; Disrupción</h1><p class="au-sub">Grupo Exponencial</p>
     <h2>${t[0]}</h2><p class="au-tx">${t[1]}</p>${msg ? `<div class="au-msg">${esc(msg)}</div>` : ''}
     ${modo === 'crear' ? '<label class="f"><span>Nueva contraseña</span><input class="in" type="password" id="ap1" autocomplete="new-password" minlength="8"></label><label class="f"><span>Confirma la contraseña</span><input class="in" type="password" id="ap2" autocomplete="new-password"></label>'
       : `<label class="f"><span>Correo</span><input class="in" type="email" id="ae" autocomplete="email" value="${esc(localStorage.getItem('id-email') || '')}"></label>${modo === 'entrar' ? '<label class="f"><span>Contraseña</span><input class="in" type="password" id="ap" autocomplete="current-password"></label>' : ''}`}
