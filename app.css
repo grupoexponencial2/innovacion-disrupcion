@@ -1306,3 +1306,11 @@ body.m .dz-tag{white-space:nowrap;font-size:10.5px;padding-left:8px;padding-righ
 .ordb button:hover:not(:disabled){background:#EAF5DC;border-color:var(--id)}
 .ordb button:disabled{opacity:.35;cursor:default}
 .bh i{flex:none}.kc.ord{-webkit-user-select:none;user-select:none}
+/* ===== Ordenar actividades del proyecto ===== */
+.sh3.row #pord{margin-left:auto}
+.sh3.row #pord+#anew{margin-left:8px}
+.ordlist{display:grid;gap:8px;padding:14px;border:1px dashed color-mix(in srgb,var(--id) 60%,transparent);border-radius:18px;background:var(--card-2)}
+.ordlist .ordtip{margin:0 2px 4px}
+.ordlist .kc.ord{padding:12px 14px}
+.ordst{display:inline-block;margin-left:6px;font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:99px;color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);white-space:nowrap}
+body.m .sh3.row #pord{margin-left:0}

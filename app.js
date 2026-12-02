@@ -195,7 +195,7 @@ function gantt(p, xs) {
   const segs = a => (a.aj || []).map(j => [j.f, (j.fin || j.ini && a.st === 'Requiere ajustes' && HOY || (a.st === 'Requiere ajustes' ? HOY : j.f)).slice(0, 10)]);
   const ini = xs.map(a => a.ini).sort()[0], end = [p.comp, HOY, ...xs.map(a => a.f), ...xs.flatMap(a => segs(a).map(s => s[1]))].sort().pop();
   const span = (new Date(end) - new Date(ini)) / 864e5 + 1, pos = f => ((new Date(f) - new Date(ini)) / 864e5) / span * 100, w = (a, b) => Math.max(1.2, ((new Date(b) - new Date(a)) / 864e5 + 1) / span * 100);
-  return `<div class="gnt">${[...xs].sort((a, b) => a.ini.localeCompare(b.ini)).map(a => `<div class="gr"><div class="gl">${av(a.r, 22)}<div style="min-width:0"><b>${esc(a.t)}</b><small>${fs(a.ini)} – ${fs(a.f)}${nAj(a) ? ` · ${nAj(a)} ajuste${nAj(a) > 1 ? 's' : ''}` : ''}</small></div></div>
+  return `<div class="gnt">${[...xs].sort(ordMan).map(a => `<div class="gr"><div class="gl">${av(a.r, 22)}<div style="min-width:0"><b>${esc(a.t)}</b><small>${fs(a.ini)} – ${fs(a.f)}${nAj(a) ? ` · ${nAj(a)} ajuste${nAj(a) > 1 ? 's' : ''}` : ''}</small></div></div>
       <div class="gtr"><i class="gb ${a.st === 'Terminado' ? '' : 'soft'}" style="left:${pos(a.ini)}%;width:${w(a.ini, a.f)}%;--c:${p.c}"></i>${segs(a).map(([a0, a1]) => `<i class="gx" style="left:${pos(a0)}%;width:${w(a0, a1)}%"></i>`).join('')}
       ${HOY >= ini && HOY <= end ? `<b class="gtoday" style="left:${pos(HOY)}%"></b>` : ''}<b class="gcomp" style="left:${pos(p.comp)}%"></b></div></div>`).join('')}
     <div class="gleg"><span><i class="lg1" style="--c:${p.c}"></i>Planeado</span><span><i class="lg2"></i>Tiempo extra por ajustes</span><span><i class="lg3"></i>Hoy</span><span><i class="lg4"></i>Compromiso</span></div></div>`;
@@ -203,7 +203,7 @@ function gantt(p, xs) {
 
 function proyecto(id) {
   const p = PROY.find(x => x.id === id); if (!p) return; if (S.ordP && S.ordP !== id) S.ordP = null;
-  const yo = PERS[S.yo], xs = A.filter(a => a.p === id).sort(ordAct), v = avance(p), totAj = xs.reduce((n, a) => n + nAj(a), 0);
+  const yo = PERS[S.yo], xs = A.filter(a => a.p === id).sort(ordMan), v = avance(p), totAj = xs.reduce((n, a) => n + nAj(a), 0);
   const card = a => { const u = ultimoAj(a), mia = a.sup === S.yo && a.st === 'Necesita revisión';
     return `<button class="kc ${a.st === 'Requiere ajustes' ? 'prio' : ''} ${mia ? 'rev' : ''}" data-ver="${a.id}"><div class="kc-h">${av(a.r, 22)}<span>${esc(PERS[a.r].n)}</span><span class="kd ${a.st !== 'Terminado' && a.f < HOY ? 'late' : ''}">${fs(a.f)} · ${a.h}</span></div>
       <div class="kt">${esc(a.t)}</div>${a.val ? `<div class="kval">${a.ext ? EXC[extEst(a)][1] : 'Validación del área'}</div>` : ''}<div class="km">Supervisa ${esc(PERS[a.sup].n)}${nAj(a) ? ` · <b class="kn">${nAj(a)} ajuste${nAj(a) > 1 ? 's' : ''}</b>` : ''}</div>
@@ -217,18 +217,17 @@ function proyecto(id) {
     <h3 class="sh3">Equipo involucrado</h3><div class="people">${p.eq.map(k => { const ab = xs.filter(a => a.r === k && a.st !== 'Terminado').length, aj = xs.filter(a => a.r === k).reduce((n, a) => n + nAj(a), 0); return `<div class="person">${av(k, 32)}<div><b>${esc(PERS[k].n)}</b><small>${esc(PERS[k].rol)} · ${ab} abierta(s)${aj ? ` · <span class="kn">${aj} ajuste${aj > 1 ? 's' : ''} recibido${aj > 1 ? 's' : ''}</span>` : ''}</small></div></div>`; }).join('')}</div>
     ${esExt(S.yo) ? extBloque(p) : ''}
     <div class="sh3 row"><h3 class="sh3" style="margin:0">Cronograma general</h3><span class="sub">La línea marca hoy; la punteada, el compromiso</span></div>${gantt(p, xs)}
-    <div class="sh3 row"><h3 class="sh3" style="margin:0">Actividades</h3><span class="sub">${esExt(S.yo) ? 'Avance del equipo por actividad. Abre una actividad para ver su detalle.' : 'Abre una actividad para actualizar su estatus, revisarla o registrar ajustes.'}</span>${puedeAgregarAct(p) ? '<button class="btn dark sm" id="anew"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Nueva actividad</button>' : ''}</div>
-    <div class="board">${COLS.map(([k, c]) => { const pend = k === 'Pendiente', ys = xs.filter(a => a.st === k); if (pend) ys.sort(ordPend); const modo = pend && S.ordP === id;
-      return `<div class="bc ${k === 'Requiere ajustes' ? 'adjcol' : ''} ${modo ? 'ordmode' : ''}" style="--c:${c}"><div class="bh"><i></i>${k}<span>${ys.length}</span>${pend && (yo.admin || gestiona(p)) && ys.length > 1 ? `<button type="button" class="ordbtn" id="pord">${modo ? 'Listo' : 'Acomodar'}</button>` : ''}</div>${modo ? '<p class="ordtip">Arrastra los recuadros o usa las flechas para fijar el orden.</p>' + ys.map((a, i) => cardOrd(a, i, ys.length)).join('') : ys.map(card).join('') || '<div class="bempty">Sin actividades</div>'}</div>`; }).join('')}</div>
+    <div class="sh3 row"><h3 class="sh3" style="margin:0">Actividades</h3><span class="sub">${esExt(S.yo) ? 'Avance del equipo por actividad. Abre una actividad para ver su detalle.' : 'Abre una actividad para actualizar su estatus, revisarla o registrar ajustes.'}</span>${(yo.admin || gestiona(p)) && xs.length > 1 ? `<button class="btn sm ${S.ordP === id ? 'dark' : ''}" id="pord"><svg viewBox="0 0 24 24"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg>${S.ordP === id ? 'Listo' : 'Ordenar actividades'}</button>` : ''}${puedeAgregarAct(p) ? '<button class="btn dark sm" id="anew"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Nueva actividad</button>' : ''}</div>
+    ${S.ordP === id ? `<div class="ordlist"><p class="ordtip">Arrastra los recuadros o usa las flechas para poner cada actividad en su lugar. Este orden se aplica en todas las columnas y en el Cronograma general.</p>${xs.map((a, i) => cardOrd(a, i, xs.length)).join('')}</div>` : `<div class="board">${COLS.map(([k, c]) => { const ys = xs.filter(a => a.st === k); return `<div class="bc ${k === 'Requiere ajustes' ? 'adjcol' : ''}" style="--c:${c}"><div class="bh"><i></i>${k}<span>${ys.length}</span></div>${ys.map(card).join('') || '<div class="bempty">Sin actividades</div>'}</div>`; }).join('')}</div>`}
     ${gestiona(p) ? `<div class="sh-f">${PERS[S.yo].maestra ? '<button class="btn" id="pdel" style="margin-right:auto;color:var(--bad)">Eliminar proyecto</button>' : ''}<button class="btn" id="pedit">Editar proyecto</button><button class="btn dark" id="pend">${p.est === 'Activo' ? 'Marcar como terminado' : 'Reactivar proyecto'}</button></div>` : ''}`, true);
   document.getElementById('sheet').querySelectorAll('[data-ver]').forEach(b => b.onclick = () => actividad(b.dataset.ver));
   // Acomodar el orden de la columna Pendiente
   const reabrir = () => { const sh = document.getElementById('sheet'), y = sh.scrollTop; proyecto(id); sh.scrollTop = y; };
   if (document.getElementById('pord')) document.getElementById('pord').onclick = () => { S.ordP = S.ordP === id ? null : id; if (!S.ordP) toast('Orden guardado'); reabrir(); };
-  const mover = (aid, dest) => { const ys = xs.filter(a => a.st === 'Pendiente').sort(ordPend), i = ys.findIndex(a => a.id === aid); if (i < 0 || dest < 0 || dest >= ys.length || dest === i) return;
+  const mover = (aid, dest) => { const ys = [...xs], i = ys.findIndex(a => a.id === aid); if (i < 0 || dest < 0 || dest >= ys.length || dest === i) return;
     const [m] = ys.splice(i, 1); ys.splice(dest, 0, m); const cambio = ys.filter((a, j) => a.o !== j + 1); ys.forEach((a, j) => { a.o = j + 1; });
     guardar(() => Promise.all(cambio.map(a => DB.orden(a)))); reabrir(); };
-  const posP = aid => xs.filter(a => a.st === 'Pendiente').sort(ordPend).findIndex(a => a.id === aid);
+  const posP = aid => [...xs].findIndex(a => a.id === aid);
   document.querySelectorAll('#sheet [data-up]').forEach(b => b.onclick = () => mover(b.dataset.up, posP(b.dataset.up) - 1));
   document.querySelectorAll('#sheet [data-dn]').forEach(b => b.onclick = () => mover(b.dataset.dn, posP(b.dataset.dn) + 1));
   document.querySelectorAll('#sheet [data-ord]').forEach(el => {
@@ -260,9 +259,9 @@ const leer = a => { const g = id => document.getElementById(id); if (g('xr')) a.
 
 // Orden de actividades por nombre, respetando la numeración (1.-, 2.-, … 10.-)
 const ordAct = (a, b) => String(a.t || '').localeCompare(String(b.t || ''), 'es', { numeric: true, sensitivity: 'base' });
-// En Pendiente manda el orden que acomodó el equipo; lo que no tiene orden va después, por nombre
-const ordPend = (a, b) => (a.o ?? 1e9) - (b.o ?? 1e9) || ordAct(a, b);
-const cardOrd = (a, i, n) => `<div class="kc ord" draggable="true" data-ord="${a.id}"><span class="ordn">${i + 1}</span><div class="ordt"><div class="kt">${esc(a.t)}</div><div class="km">${PERS[a.r] ? esc(PERS[a.r].n) : ''} · ${fs(a.f)}</div></div><div class="ordb"><button type="button" data-up="${a.id}" ${i ? '' : 'disabled'} aria-label="Subir">↑</button><button type="button" data-dn="${a.id}" ${i < n - 1 ? '' : 'disabled'} aria-label="Bajar">↓</button></div></div>`;
+// Manda el orden que acomodó el equipo (tablero y cronograma); lo que no tiene orden va después, por número y nombre
+const ordMan = (a, b) => (a.o ?? 1e9) - (b.o ?? 1e9) || ordAct(a, b), ordPend = ordMan;
+const cardOrd = (a, i, n) => `<div class="kc ord" draggable="true" data-ord="${a.id}"><span class="ordn">${i + 1}</span><div class="ordt"><div class="kt">${esc(a.t)}</div><div class="km">${PERS[a.r] ? esc(PERS[a.r].n) : ''} · ${fs(a.f)} <span class="ordst" style="--c:${(COLS.find(c => c[0] === a.st) || ['', '#8FA192'])[1]}">${esc(a.st)}</span></div></div><div class="ordb"><button type="button" data-up="${a.id}" ${i ? '' : 'disabled'} aria-label="Subir">↑</button><button type="button" data-dn="${a.id}" ${i < n - 1 ? '' : 'disabled'} aria-label="Bajar">↓</button></div></div>`;
 function actividad(id) {
   const a = A.find(x => x.id === id), p = pj(a.p), yo = PERS[S.yo];
   const esResp = a.r === S.yo, esSup = a.sup === S.yo, edit = (esResp || yo.admin || gestionaAct(a)) && a.st !== 'Terminado' && a.st !== 'Requiere ajustes';
