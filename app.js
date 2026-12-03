@@ -142,21 +142,21 @@ const X = '<button class="x" data-close aria-label="Cerrar">✕</button>';
 function renderProy() {
   const yo = PERS[S.yo], base = visibles();
   const meses = [...new Set(base.map(p => p.fsol.slice(0, 7)))].sort().reverse();
-  const list = base.filter(p => p.est === FP.tab && (!FP.tipo || p.tipo === FP.tipo) && (!FP.inst || p.inst === FP.inst) && (!FP.area || p.area === FP.area) && (!FP.mes || p.fsol.slice(0, 7) === FP.mes)).sort((a, b) => a.comp.localeCompare(b.comp));
+  const list = base.filter(p => estP(p) === FP.tab && (!FP.tipo || p.tipo === FP.tipo) && (!FP.inst || p.inst === FP.inst) && (!FP.area || p.area === FP.area) && (!FP.mes || p.fsol.slice(0, 7) === FP.mes)).sort((a, b) => a.comp.localeCompare(b.comp));
   const sel = (id, label, val, opts) => `<select class="fsel" id="${id}"><option value="">${label}: todos</option>${opts.map(o => `<option value="${esc(o[0])}" ${val === o[0] ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select>`;
   document.getElementById('main').innerHTML = `
     <div class="top"><h1>${yo.ext ? 'Mis proyectos' : 'Proyectos'}</h1><span class="date">${base.length} proyecto(s)${yo.admin ? '' : yo.ext ? ` del área ${esc(yo.area)}` : ' en los que participas'}</span>
       <div class="acts">
         ${puedeCrearP() ? '<button class="btn dark" id="pnew"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Nuevo proyecto</button>' : ''}</div></div>
-    <div class="tools"><div class="seg" id="ptab">${['Activo', 'Terminado'].map(t => `<button data-t="${t}" class="${FP.tab === t ? 'on' : ''}">${t === 'Activo' ? 'Activos' : 'Terminados'} · ${base.filter(p => p.est === t).length}</button>`).join('')}</div>
+    <div class="tools"><div class="seg" id="ptab">${['Activo', 'Standby', 'Terminado'].filter(t => t !== 'Standby' || base.some(p => p.sb) || FP.tab === 'Standby').map(t => `<button data-t="${t}" class="${FP.tab === t ? 'on' : ''}">${t === 'Activo' ? 'Activos' : t === 'Standby' ? 'En Standby' : 'Terminados'} · ${base.filter(p => estP(p) === t).length}</button>`).join('')}</div>
       ${sel('ftipo', 'Tipo', FP.tipo, TIPOS.map(x => [x, x]))}${sel('finst', 'Institución', FP.inst, INSTS.map(x => [x, x]))}${sel('farea', 'Área', FP.area, AREAS.map(x => [x, x]))}${sel('fmes', 'Mes de solicitud', FP.mes, meses.map(m => [m, mesL(m + '-01')]))}</div>
     ${list.length ? `<div class="pgal">${list.map(p => { const v = avance(p), xs = A.filter(a => a.p === p.id), aj = xs.filter(a => a.st === 'Requiere ajustes').length;
-      return `<button class="pcard" data-pj="${p.id}"><div class="pcov" style="--c:${p.c}${fondoFoto(p.foto)}"><span class="chip">${esc(p.tipo)}</span>${aj ? `<span class="chip warn">${aj} con ajustes</span>` : ''}<span class="pavs">${p.eq.map(k => av(k, 26)).join('')}</span></div>
+      return `<button class="pcard" data-pj="${p.id}"><div class="pcov" style="--c:${p.c}${fondoFoto(p.foto)}"><span class="chip">${esc(p.tipo)}</span>${p.sb ? '<span class="chip sbc">Standby</span>' : ''}${aj ? `<span class="chip warn">${aj} con ajustes</span>` : ''}<span class="pavs">${p.eq.map(k => av(k, 26)).join('')}</span></div>
         <div class="pbody"><div class="pt2">${esc(p.n)}</div><div class="pinst">${esc(p.inst)}</div>
           <div class="pgrid"><div><small>Área solicitante</small><b>${esc(p.area)}</b></div><div><small>Solicitud</small><b>${fs(p.fsol)}</b></div><div><small>Compromiso</small><b>${fs(p.comp)}</b></div></div>
           <div class="pfoot"><span>${xs.filter(a => a.st === 'Terminado').length} de ${xs.length} actividades</span><b>${v}%</b></div><div class="pbar"><i style="width:${Math.max(v, 2)}%;background:${p.c}"></i></div></div></button>`; }).join('')}</div>`
       : `<div class="empty">${base.length ? 'No hay proyectos con estos filtros.' : 'Aún no participas en proyectos.'}</div>`}
-    <p class="note">${PERS[S.yo].ext ? `Ves los proyectos donde participa el área ${esc(PERS[S.yo].area)}, con el mismo avance que ve el equipo. La revisión de entregables se hace desde "Por revisar" o desde la ficha del proyecto.` : ''}</p><p class="note" style="${PERS[S.yo].ext ? 'display:none' : ''}">Los usuarios ven los proyectos en los que participan y pueden crear los suyos; cada quien edita y termina los proyectos que creó.</p>`;
+    <p class="note">${PERS[S.yo].ext ? `Ves los proyectos donde participa el área ${esc(PERS[S.yo].area)}, con el mismo avance que ve el equipo. La revisión de entregables se hace desde "Por revisar" o desde la ficha del proyecto.` : ''}</p><p class="note" style="${PERS[S.yo].ext ? 'display:none' : ''}">Los usuarios ven los proyectos en los que participan y pueden crear los suyos; cada quien edita y termina los proyectos que creó. Los becarios pueden crear proyectos y actividades, pero no editarlos ni cambiar sus fechas.</p>`;
   (document.getElementById('as') || {}).onchange = e => { S.yo = e.target.value; render(); };
   document.querySelectorAll('#ptab button').forEach(b => b.onclick = () => { FP.tab = b.dataset.t; render(); });
   [['ftipo', 'tipo'], ['finst', 'inst'], ['farea', 'area'], ['fmes', 'mes']].forEach(([id, k]) => document.getElementById(id).onchange = e => { FP[k] = e.target.value; render(); });
@@ -164,6 +164,18 @@ function renderProy() {
   if (document.getElementById('pnew')) document.getElementById('pnew').onclick = () => proyectoForm();
 }
 
+// Standby: solo la administradora maestra pausa un proyecto; mientras está en Standby no cuenta en los indicadores
+const sbBanner = p => p.sb ? `<section class="sbbox"><div><b>Proyecto en Standby${p.sbd ? ` desde el ${fs(p.sbd)}` : ''}</b><p>${esc(p.sbr || 'Sin razón registrada.')}</p><small>Mientras esté en Standby no cuenta en los indicadores, el flujo, la salud ni la distribución del portafolio.</small></div>${PERS[S.yo] && PERS[S.yo].maestra ? '<button class="btn dark sm" id="psbr">Reactivar proyecto</button>' : ''}</section>` : '';
+function standbyForm(p) {
+  openSheet(`<div class="sh-h"><h2>Poner en Standby</h2>${X}</div><p class="sub">"${esc(p.n)}" quedará pausado: deja de contar en los indicadores, el flujo, la salud y la distribución del portafolio hasta que lo reactives. Sus actividades e historial se conservan.</p>
+    <div class="fg"><label class="f full"><span>Razón del Standby</span><textarea class="in" id="sbr" rows="4" placeholder="Ej. El área solicitante pausó el proyecto hasta definir presupuesto."></textarea></label></div>
+    <div class="sh-f"><button class="btn" id="sbc">Cancelar</button><button class="btn dark" id="sbok">Poner en Standby</button></div>`);
+  const g = x => document.getElementById(x);
+  g('sbc').onclick = () => proyecto(p.id);
+  g('sbok').onclick = () => { const r = g('sbr').value.trim(); if (!r) { toast('Escribe la razón del Standby.'); g('sbr').focus(); return; }
+    p.sb = true; p.sbr = r; p.sbd = HOY; guardar(() => DB.standby(p), 'Proyecto en Standby: ya no cuenta en los indicadores'); render(); proyecto(p.id); };
+}
+const estP = p => p.est === 'Activo' && p.sb ? 'Standby' : p.est;
 function proyectoForm(p) {
   const e = p ? { ...p, eq: [...p.eq] } : { n: '', tipo: TIPOS[0], inst: INSTS[0], area: AREAS[0], fsol: HOY, comp: add(HOY, 30), eq: [S.yo], c: PAL[PROY.length % PAL.length] };
   openSheet(`<div class="sh-h"><h2>${p ? 'Editar proyecto' : 'Nuevo proyecto'}</h2>${X}</div>
@@ -209,9 +221,9 @@ function proyecto(id) {
       <div class="kt">${esc(a.t)}</div>${a.val ? `<div class="kval">${a.ext ? EXC[extEst(a)][1] : 'Validación del área'}</div>` : ''}<div class="km">Supervisa ${esc(PERS[a.sup].n)}${nAj(a) ? ` · <b class="kn">${nAj(a)} ajuste${nAj(a) > 1 ? 's' : ''}</b>` : ''}</div>
       ${a.st === 'Requiere ajustes' && u ? `<div class="kaj"><b>Prioridad · ajuste ${nAj(a)}</b>${esc(u.com)}<small>${u.ini ? `Inicio ${fdt(u.ini)}` : 'Sin iniciar'}${u.fin ? ` · entrega ${fdt(u.fin)}` : ''}</small></div>` : ''}
       ${mia ? '<div class="krev">Te toca revisar</div>' : ''}</button>`; };
-  openSheet(`<div class="sh-h"><span class="chip dark" style="--c:${p.c}">${esc(p.tipo)}</span><span class="chip">${esc(p.inst)}</span><span class="chip ${p.est === 'Activo' ? 'id' : 'ok'}">${p.est}</span>${p.est === 'Terminado' && yo.admin ? `<span class="vchip ${p.imp && p.imp.final ? 'ok' : ''}">${p.imp && p.imp.final ? 'Impacto validado' : 'Impacto por validar'}</span>` : ''}${X}</div>
+  openSheet(`<div class="sh-h"><span class="chip dark" style="--c:${p.c}">${esc(p.tipo)}</span><span class="chip">${esc(p.inst)}</span><span class="chip ${p.est === 'Activo' ? 'id' : 'ok'}">${p.est}</span>${p.sb ? '<span class="chip sbc">Standby</span>' : ''}${p.est === 'Terminado' && yo.admin ? `<span class="vchip ${p.imp && p.imp.final ? 'ok' : ''}">${p.imp && p.imp.final ? 'Impacto validado' : 'Impacto por validar'}</span>` : ''}${X}</div>
     <div class="ban" style="--c:${p.c}${fondoFoto(p.foto, true)}"></div>
-    <h2 class="ptitle">${esc(p.n)}</h2>
+    <h2 class="ptitle">${esc(p.n)}</h2>${sbBanner(p)}
     <div class="dl"><div><small>Área solicitante</small><b>${esc(p.area)}</b></div><div><small>Fecha de solicitud</small><b>${fs(p.fsol)}</b></div><div><small>Fecha compromiso</small><b>${fs(p.comp)}</b></div><div><small>Ajustes solicitados</small><b>${totAj}</b></div></div>
     <div class="adv"><b>${v}%</b><div><div class="pbar"><i style="width:${Math.max(v, 2)}%;background:${p.c}"></i></div><small>${xs.filter(a => a.st === 'Terminado').length} de ${xs.length} actividades terminadas</small></div></div>
     <h3 class="sh3">Equipo involucrado</h3><div class="people">${p.eq.map(k => { const ab = xs.filter(a => a.r === k && a.st !== 'Terminado').length, aj = xs.filter(a => a.r === k).reduce((n, a) => n + nAj(a), 0); return `<div class="person">${av(k, 32)}<div><b>${esc(PERS[k].n)}</b><small>${esc(PERS[k].rol)} · ${ab} abierta(s)${aj ? ` · <span class="kn">${aj} ajuste${aj > 1 ? 's' : ''} recibido${aj > 1 ? 's' : ''}</span>` : ''}</small></div></div>`; }).join('')}</div>
@@ -219,7 +231,7 @@ function proyecto(id) {
     <div class="sh3 row"><h3 class="sh3" style="margin:0">Cronograma general</h3><span class="sub">La línea marca hoy; la punteada, el compromiso</span></div>${gantt(p, xs)}
     <div class="sh3 row"><h3 class="sh3" style="margin:0">Actividades</h3><span class="sub">${esExt(S.yo) ? 'Avance del equipo por actividad. Abre una actividad para ver su detalle.' : 'Abre una actividad para actualizar su estatus, revisarla o registrar ajustes.'}</span>${(yo.admin || gestiona(p)) && xs.length > 1 ? `<button class="btn sm ${S.ordP === id ? 'dark' : ''}" id="pord"><svg viewBox="0 0 24 24"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg>${S.ordP === id ? 'Listo' : 'Ordenar actividades'}</button>` : ''}${puedeAgregarAct(p) ? '<button class="btn dark sm" id="anew"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Nueva actividad</button>' : ''}</div>
     ${S.ordP === id ? `<div class="ordlist"><p class="ordtip">Arrastra los recuadros o usa las flechas para poner cada actividad en su lugar. Este orden se aplica en todas las columnas y en el Cronograma general.</p>${xs.map((a, i) => cardOrd(a, i, xs.length)).join('')}</div>` : `<div class="board">${COLS.map(([k, c]) => { const ys = xs.filter(a => a.st === k); return `<div class="bc ${k === 'Requiere ajustes' ? 'adjcol' : ''}" style="--c:${c}"><div class="bh"><i></i>${k}<span>${ys.length}</span></div>${ys.map(card).join('') || '<div class="bempty">Sin actividades</div>'}</div>`; }).join('')}</div>`}
-    ${gestiona(p) ? `<div class="sh-f">${PERS[S.yo].maestra ? '<button class="btn" id="pdel" style="margin-right:auto;color:var(--bad)">Eliminar proyecto</button>' : ''}<button class="btn" id="pedit">Editar proyecto</button><button class="btn dark" id="pend">${p.est === 'Activo' ? 'Marcar como terminado' : 'Reactivar proyecto'}</button></div>` : ''}`, true);
+    ${gestiona(p) ? `<div class="sh-f">${PERS[S.yo].maestra ? '<button class="btn" id="pdel" style="margin-right:auto;color:var(--bad)">Eliminar proyecto</button>' : ''}${PERS[S.yo].maestra && p.est === 'Activo' && !p.sb ? '<button class="btn sbb" id="psb">Poner en Standby</button>' : ''}<button class="btn" id="pedit">Editar proyecto</button>${p.sb ? '' : `<button class="btn dark" id="pend">${p.est === 'Activo' ? 'Marcar como terminado' : 'Reactivar proyecto'}</button>`}</div>` : ''}`, true);
   document.getElementById('sheet').querySelectorAll('[data-ver]').forEach(b => b.onclick = () => actividad(b.dataset.ver));
   // Acomodar el orden de la columna Pendiente
   const reabrir = () => { const sh = document.getElementById('sheet'), y = sh.scrollTop; proyecto(id); sh.scrollTop = y; };
@@ -240,6 +252,8 @@ function proyecto(id) {
   document.querySelectorAll('#sheet [data-acr]').forEach(b => b.onclick = () => acRevisar(b.dataset.acr));
   document.querySelectorAll('#sheet [data-acf]').forEach(b => b.onclick = () => acRetro(b.dataset.acf));
   if (document.getElementById('pedit')) document.getElementById('pedit').onclick = () => proyectoForm(p);
+  if (document.getElementById('psb')) document.getElementById('psb').onclick = () => standbyForm(p);
+  if (document.getElementById('psbr')) document.getElementById('psbr').onclick = () => { p.sb = false; p.sbr = ''; p.sbd = null; guardar(() => DB.standby(p), 'Proyecto reactivado: vuelve a contar en los indicadores'); render(); proyecto(p.id); };
   if (document.getElementById('pdel')) document.getElementById('pdel').onclick = () => borrarProyecto(p);
   if (document.getElementById('pend')) document.getElementById('pend').onclick = () => { if (p.est === 'Activo' && !confirm('¿Marcar el proyecto como terminado? Pasará a Impacto validado para registrar la retroalimentación.')) return; p.est = p.est === 'Activo' ? 'Terminado' : 'Activo'; if (p.est === 'Terminado') { p.fter = HOY; } delete p.imp; guardar(() => DB.estadoProyecto(p)); toast(p.est === 'Terminado' ? 'Proyecto terminado. Ya aparece en Impacto validado para registrar la retroalimentación.' : 'Proyecto reactivado'); render(); proyecto(id); };
   if (document.getElementById('anew')) document.getElementById('anew').onclick = () => actividadForm(p);
@@ -265,7 +279,7 @@ const cardOrd = (a, i, n) => `<div class="kc ord" draggable="true" data-ord="${a
 function actividad(id) {
   const a = A.find(x => x.id === id), p = pj(a.p), yo = PERS[S.yo];
   const esResp = a.r === S.yo, esSup = a.sup === S.yo, edit = (esResp || yo.admin || gestionaAct(a)) && a.st !== 'Terminado' && a.st !== 'Requiere ajustes';
-  const u = ultimoAj(a), editNom = edit || yo.admin || gestiona(p) || a.creador === S.yo;
+  const u = ultimoAj(a), editNom = !esBec() && (edit || yo.admin || gestiona(p) || a.creador === S.yo);
   let bloque = '';
   if (a.st === 'Necesita revisión' && esSup) bloque = `<section class="revbox"><h3>Revisión</h3><p class="sub">${esc(PERS[a.r].n)} envió esta actividad a revisión${nAj(a) ? ` (vuelta ${nAj(a) + 1})` : ''}. Revisa el entregable y decide.</p>
       <details class="drop" id="ajd"><summary>Requiere ajustes</summary><label class="f full"><span>Ajustes necesarios</span><textarea class="in" id="ajt" rows="5" placeholder="Anota todos los ajustes: qué corregir y cómo saber que quedó bien."></textarea></label><div class="sh-f" style="margin-top:10px"><button class="btn warn" id="dev">Devolver</button></div></details>
@@ -279,10 +293,11 @@ function actividad(id) {
     <div class="fg">
       ${editNom ? `<label class="f full"><span>Nombre de la actividad</span><input class="in" id="xt" value="${esc(a.t)}" placeholder="Ej. 1.- Diagnóstico inicial"></label>` : ''}
       <label class="f full"><span>Estatus</span>${edit && esResp || edit && (yo.admin || gestionaAct(a)) ? `<div class="opts" id="xst">${['Pendiente', 'En progreso', 'Necesita revisión'].map(s => `<button type="button" class="opt ${a.st === s ? 'on' : ''}" data-s="${s}">${s}</button>`).join('')}</div>` : `<div class="ro">${a.st}</div>`}</label>
-      ${campos(a, edit, p)}</div>
+      ${campos(a, edit && !esBec(), p)}</div>${esBec() && edit ? '<p class="sub becn">Como becario puedes cambiar el estatus y registrar dónde está el entregable. Para cambiar fechas u otros datos, pide apoyo a una administradora.</p>' : ''}
     <h3 class="sh3">Historial de ajustes · ${nAj(a)}</h3>${nAj(a) ? `<div class="hist">${a.aj.map((j, i) => `<div class="hi"><b>Ajuste ${i + 1}${j.area ? ' del área solicitante' : ''} · ${esc(PERS[j.sol].n)}, ${fs(j.f)}</b><p>${esc(j.com)}</p><small>Inicio ${fdt(j.ini)} · Entrega ${fdt(j.fin)}</small></div>`).join('')}</div>` : '<div class="empty">Esta actividad no ha requerido ajustes.</div>'}
     <div class="sh-f"><button class="btn" id="back">Volver al proyecto</button>${edit || editNom ? '<button class="btn dark" id="save">Guardar</button>' : ''}</div>`, true);
   const g = id2 => document.getElementById(id2);
+  if (esBec() && edit && g('xu')) g('xu').disabled = false;
   document.querySelectorAll('#xst .opt').forEach(b => b.onclick = () => document.querySelectorAll('#xst .opt').forEach(x => x.classList.toggle('on', x === b)));
   g('back').onclick = () => proyecto(p.id);
   if (g('save')) g('save').onclick = () => { const nom = g('xt') ? g('xt').value.trim() : a.t; if (!nom) { toast('Escribe el nombre de la actividad.'); return; }
@@ -604,7 +619,7 @@ function impForm(id) {
 }
 function impVer(id) {
   const p = PROY.find(x => x.id === id), i = p.imp;
-  openSheet(`<div class="sh-h"><span class="vchip ok">Impacto validado</span><span class="chip">${esc(p.area)}</span>${X}</div><h2 class="ptitle">${esc(p.n)}</h2>
+  openSheet(`<div class="sh-h"><span class="vchip ok">Impacto validado</span><span class="chip">${esc(p.area)}</span>${X}</div><h2 class="ptitle">${esc(p.n)}</h2>${sbBanner(p)}
     <div class="dl"><div><small>Terminado</small><b>${fs(p.fter)}</b></div><div><small>Retroalimentación recibida</small><b>${fs(i.frec)} · ${esc(i.medio)}</b></div><div><small>Días para validar</small><b>${diasEntre(p.fter, i.frec)}</b></div><div><small>¿Sirvió?</small><b style="color:${VALOR[i.valor][0]}">${VALOR[i.valor][1]}</b></div></div>
     <blockquote class="vq" style="margin-top:12px"><cite>${esc(i.quien)}</cite>${esc(i.com)}</blockquote>
     <p class="sub">Registró ${esc(PERS[i.por].n)} y se finalizó el ${fs(i.ffin)}.</p><div class="sh-f"><button class="btn" data-close>Cerrar</button></div>`);
@@ -812,7 +827,7 @@ function eqDetalle(k) {
 const genClave = () => { const c = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'; const a = new Uint32Array(10); crypto.getRandomValues(a); return Array.from(a, x => c[x % c.length]).join('').replace(/^(.{4})(.{3})(.{3})$/, '$1-$2-$3'); };
 function eqForm(k) {
   const P = k ? PERS[k] : { n: '', rol: '', c: PAL[Object.keys(EQ()).length % PAL.length], t: 'usuario', area: AREAS.find(a => a === 'Académico') || AREAS[0] }, maestra = !!PERS[S.yo].maestra;
-  const tipos = [['usuario', 'Usuario'], ['admin', 'Administradora'], ['area', 'Área solicitante']];
+  const tipos = [['usuario', 'Usuario'], ['becario', 'Becario'], ['admin', 'Administradora'], ['area', 'Área solicitante']];
   openSheet(`<div class="sh-h"><h2>${k ? 'Editar usuario' : 'Crear usuario'}</h2>${X}</div>
     <div class="fg"><label class="f"><span>Nombre</span><input class="in" id="qn" value="${esc(P.n)}" ${k ? 'disabled' : ''}></label><label class="f"><span>Rol o puesto</span><input class="in" id="qr" value="${esc(P.rol)}" ${maestra ? '' : 'disabled'}></label>
       ${k ? `<div class="f full"><span>Correo</span><div class="ro">${esc(P.email || '')}</div></div>` : '<label class="f full"><span>Correo</span><input class="in" type="email" id="qe" placeholder="nombre@grupoexponencial.com" autocomplete="off"></label>'}
@@ -872,8 +887,8 @@ const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
 const enMes = (f, m0, m1) => f && f >= m0 && f <= m1;
 // La administradora maestra no impacta los 4 KPIs: no cuentan sus actividades ni los proyectos donde solo participa ella.
 const esMaestra = k => !!(PERS[k] && PERS[k].maestra);
-const cuentaAct = a => !esMaestra(a.r);
-const cuentaProy = p => (p.eq || []).some(k => PERS[k] && !esMaestra(k));
+const cuentaAct = a => !esMaestra(a.r) && !(a.p && (PROY.find(x => x.id === a.p) || {}).sb);
+const cuentaProy = p => !p.sb && (p.eq || []).some(k => PERS[k] && !esMaestra(k));
 function calcDash() {
   const base = new Date(HOY.slice(0, 8) + '01T12:00:00'); base.setMonth(base.getMonth() + FD.mo);
   const m0 = iso(base), m1 = iso(new Date(base.getFullYear(), base.getMonth() + 1, 0, 12)), R = m1 < HOY ? m1 : HOY;
@@ -917,7 +932,7 @@ function detalleKPI(k, D, mesTxt) {
   } else {
     const ok = new Set((k === 'k3' ? d.impl : d.val).map(p => p.id));
     formula = k === 'k3' ? ['Proyectos terminados ya en implementación', 'Proyectos terminados en el mes', x.a, x.b] : ['Proyectos terminados con impacto validado', 'Proyectos terminados en el mes', x.a, x.b];
-    reglas = [`Se cuentan los proyectos que se marcaron como terminados en ${mesTxt}, hasta el corte del ${corte}.`, k === 'k3' ? 'Cuenta a favor el proyecto que ya tiene registrada su implementación en Impacto validado.' : 'Cuenta a favor el proyecto cuya retroalimentación ya se finalizó como Impacto validado.', 'Los proyectos en los que solo participa la administradora maestra no se cuentan.'];
+    reglas = [`Se cuentan los proyectos que se marcaron como terminados en ${mesTxt}, hasta el corte del ${corte}.`, k === 'k3' ? 'Cuenta a favor el proyecto que ya tiene registrada su implementación en Impacto validado.' : 'Cuenta a favor el proyecto cuya retroalimentación ya se finalizó como Impacto validado.', 'No se cuentan los proyectos en Standby ni aquellos en los que solo participa la administradora maestra.'];
     tabla = tablaP(d.term.map(p => filaP(p, ok.has(p.id) ? ch(k === 'k3' ? 'En implementación · cuenta a favor' : 'Validado · cuenta a favor', 'ok') : ch(k === 'k3' ? 'Sin implementación · cuenta en contra' : 'Por validar · cuenta en contra', 'bad'))), 'No hay proyectos terminados en este periodo.');
     nf = [D.fuera.k34, 'proyecto(s)'];
   }
@@ -927,7 +942,7 @@ function detalleKPI(k, D, mesTxt) {
       <p>${formula[2]} ÷ ${formula[3]} = <b>${sin ? 'sin datos' : x.v + '%'}</b></p></div></div>
     <div class="kd-r"><span class="kd-l">Qué se considera</span><ul>${reglas.map(r => `<li>${r}</li>`).join('')}</ul></div>
     <div class="kd-r"><span class="kd-l">Qué se está contando</span>${tabla}</div>
-    <p class="kd-note">${nf[0] ? `No se cuentan ${nf[0]} ${nf[1]} de la administradora maestra en este periodo.` : 'La administradora maestra no impacta este indicador.'}</p>`, true); etiquetar();
+    <p class="kd-note">${nf[0] ? `No se cuentan ${nf[0]} ${nf[1]} de la administradora maestra o de proyectos en Standby en este periodo.` : 'La administradora maestra y los proyectos en Standby no impactan este indicador.'}</p>`, true); etiquetar();
 }
 // Detalle al dar clic en Flujo, Salud del portafolio y Distribución
 const ETAPAS = [
@@ -946,7 +961,7 @@ function hojaDet(o) {
 }
 const quienTxt = k => PERS[k] ? esc(PERS[k].n) : '—';
 const equipoTxt = eq => (eq || []).filter(q => PERS[q]).map(q => esc(PERS[q].n.split(' ')[0])).join(', ') || '—';
-const notaMaestra = 'La administradora maestra no impacta esta gráfica: no se cuentan los proyectos donde solo participa ella ni sus actividades.';
+const notaMaestra = 'No se cuentan los proyectos en Standby ni sus actividades, ni los proyectos donde solo participa la administradora maestra ni sus actividades.';
 function detalleFlujo(cod, IA, IM, D, mesTxt) {
   const mensual = cod[0] === 'm', i = +cod.slice(1), [n, fn, def] = ETAPAS[i], base = mensual ? IM : IA, lista = base.filter(fn), total = base.length;
   const estado = x => x.k === 'p' ? (x.va ? 'Impacto validado' : x.est === 'Terminado' ? 'Terminado' : x.ej ? 'En ejecución' : 'Aprobado, sin iniciar') : x.est;
@@ -1040,7 +1055,7 @@ function renderDash() {
         <div class="dz-tw"><table class="dz-tab"><thead><tr><th class="c">No.</th><th>Proyecto</th><th class="c">Actividades</th><th class="c">Terminadas</th><th>Avance</th></tr></thead><tbody>
         ${desg.map((d, i) => `<tr data-pj="${d.p.id}"><td class="c">${i + 1}</td><td><span class="dz-pn"><i style="background:${d.p.c}"></i>${esc(d.p.n)}</span></td><td class="c"><b>${d.n}</b></td><td class="c"><b>${d.t}</b></td><td><div class="dz-av"><div class="dz-bar"><i style="width:${Math.max(d.v, 2)}%;background:${d.p.c}"></i></div><b>${d.v}%</b></div></td></tr>`).join('') || '<tr><td colspan="5" class="c">Sin proyectos activos.</td></tr>'}</tbody></table></div></div>
     </section>
-    <p class="note">Da clic en cada KPI, etapa del flujo, nivel de salud o tipo de la distribución para ver cómo se calcula y qué se está contando. La administradora maestra no impacta los KPIs, el flujo, la salud ni la distribución del portafolio. Lo que no tiene fecha de entrega dentro del mes pasa al flujo acumulado al cerrar el mes.</p>`;
+    <p class="note">Da clic en cada KPI, etapa del flujo, nivel de salud o tipo de la distribución para ver cómo se calcula y qué se está contando. La administradora maestra y los proyectos en Standby no impactan los KPIs, el flujo, la salud ni la distribución del portafolio. Lo que no tiene fecha de entrega dentro del mes pasa al flujo acumulado al cerrar el mes.</p>`;
   const g = x => document.getElementById(x);
   (g('as') || {}).onchange = e => { S.yo = e.target.value; render(); };
   g('dp').onclick = () => { FD.mo--; render(); }; g('dt').onclick = () => { FD.mo = 0; render(); }; g('dn').onclick = () => { if (FD.mo < 0) { FD.mo++; render(); } };
@@ -1338,7 +1353,7 @@ const CFG = { horaRep: '19:00', horaAgenda: '09:00', notif: { agenda: [true, tru
 const NTIP = [['agenda', 'Agenda del día: mis actividades de hoy (9:00 a. m.)', 'Todos'], ['agendaEq', 'Agenda del equipo (9:00 a. m.)', 'Fernanda: todo el equipo · Ximena: colaboradores'], ['aj', 'Me regresan una actividad con ajustes', 'Todos'], ['rev', 'Tengo una actividad por revisar o autorizar', 'Todos'], ['venc', 'Una actividad mía venció', 'Todos'], ['inn', 'Comentarios en mis herramientas de innovación', 'Todos'], ['rep', 'Reporte de cierre de cada integrante', 'Fernanda y Ximena'], ['auto', 'Integrante que no envió su reporte (automático)', 'Fernanda y Ximena']];
 const FA = { tab: 'perfil' };
 const PERMS_EXT = 1;
-const PERMS = [['Ver Inicio, Proyectos, Innovación, Iniciativas y Actividades individuales', 1, 1, 1], ['Ver Dashboard, Programas en curso, Impacto validado y Equipo', 1, 1, 0], ['Crear proyectos y sus actividades', 1, 1, 'Sí, y gestiona los que crea'], ['Agregar actividades en proyectos donde participa', 1, 1, 1], ['Editar cualquier proyecto, iniciativas y programas', 1, 1, 0], ['Revisar, aprobar y pedir ajustes', 1, 1, 'Si es supervisor asignado'], ['Enviar reporte de cierre del día', 1, 1, 1], ['Crear usuarios, asignar contraseñas y tipo de usuario', 1, 0, 0], ['Editar metas, catálogos, notificaciones y reportes automáticos', 1, 0, 0]];
+const PERMS = [['Ver Inicio, Proyectos, Innovación, Iniciativas y Actividades individuales', 1, 1, 1, 1], ['Ver Dashboard, Programas en curso, Impacto validado y Equipo', 1, 1, 0, 0], ['Crear proyectos y sus actividades', 1, 1, 'Sí, y gestiona los que crea', 'Sí, sin editarlos después'], ['Agregar actividades en proyectos donde participa', 1, 1, 1, 1], ['Editar actividades y cambiar fechas establecidas', 1, 1, 'Las suyas', 0], ['Editar cualquier proyecto, iniciativas y programas', 1, 1, 0, 0], ['Revisar, aprobar y pedir ajustes', 1, 1, 'Si es supervisor asignado', 'Si es supervisor asignado'], ['Enviar reporte de cierre del día', 1, 1, 1, 1], ['Poner proyectos en Standby', 1, 0, 0, 0], ['Crear usuarios, asignar contraseñas y tipo de usuario', 1, 0, 0, 0], ['Editar metas, catálogos, notificaciones y reportes automáticos', 1, 0, 0, 0]];
 const tipoDe = k => PERS[k].tipo;
 function renderAjustes() {
   const yo = PERS[S.yo], maestra = !!PERS[S.yo].maestra;
@@ -1357,10 +1372,10 @@ function renderAjustes() {
       <p class="sub" style="margin-top:10px">Los usuarios no pueden desactivar estos avisos. Los cambios aplican de inmediato para todo el equipo.</p></section>`;
   if (FA.tab === 'usuarios') body = `<section class="card"><div class="ch"><h3>Usuarios</h3><button class="btn dark sm r" id="uinv"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Crear usuario</button></div>
       <div class="tw"><table class="atab" style="min-width:720px"><thead><tr><th>Usuario</th><th>Rol</th><th>Tipo de usuario</th><th class="c">Activo</th><th></th></tr></thead><tbody>
-      ${Object.entries(PERS).map(([k, p]) => `<tr><td><span class="who">${av(k, 28)}<b>${esc(p.n)}</b></span></td><td>${esc(p.rol)}</td><td>${p.maestra ? '<span class="ichip" style="--c:#5E9A22">Administradora maestra</span>' : p.ext ? `<span class="ichip" style="--c:#5145CD">Área solicitante · ${esc(p.area)}</span>` : `<select class="fsel" data-ut="${k}">${['Usuario', 'Administradora'].map(t => `<option ${p.tipo === t ? 'selected' : ''}>${t}</option>`).join('')}</select>`}</td>
+      ${Object.entries(PERS).map(([k, p]) => `<tr><td><span class="who">${av(k, 28)}<b>${esc(p.n)}</b></span></td><td>${esc(p.rol)}</td><td>${p.maestra ? '<span class="ichip" style="--c:#5E9A22">Administradora maestra</span>' : p.ext ? `<span class="ichip" style="--c:#5145CD">Área solicitante · ${esc(p.area)}</span>` : `<select class="fsel" data-ut="${k}">${['Usuario', 'Becario', 'Administradora'].map(t => `<option ${p.tipo === t ? 'selected' : ''}>${t}</option>`).join('')}</select>`}</td>
         <td class="c">${p.maestra ? '—' : `<label class="tg"><input type="checkbox" data-ua="${k}" ${p.off ? '' : 'checked'}><span></span></label>`}</td><td>${p.maestra ? '' : `<button class="btn sm" data-ue="${k}">Editar</button>`}</td></tr>`).join('')}</tbody></table></div>
       <p class="sub" style="margin-top:10px">Un usuario inactivo ya no puede entrar a la plataforma, pero su historial se conserva.</p></section>
-    <section class="card"><div class="ch"><h3>Permisos por tipo de usuario</h3></div><div class="tw"><table class="atab ptab"><thead><tr><th>Permiso</th><th class="c">Administradora maestra</th><th class="c">Administradora</th><th class="c">Usuario</th></tr></thead><tbody>
+    <section class="card"><div class="ch"><h3>Permisos por tipo de usuario</h3></div><div class="tw"><table class="atab ptab"><thead><tr><th>Permiso</th><th class="c">Administradora maestra</th><th class="c">Administradora</th><th class="c">Usuario</th><th class="c">Becario</th></tr></thead><tbody>
       ${PERMS.map(([n, ...v]) => `<tr><td>${n}</td>${v.map(x => `<td class="c">${x === 1 ? '<span class="okc yes">✓</span>' : x === 0 ? '<span class="okc pen">–</span>' : `<small>${x}</small>`}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>`;
   if (FA.tab === 'metas') body = `<section class="card"><div class="ch"><h3>Metas mensuales de KPIs</h3><span class="sub r">"En la meta" = ±2 puntos alrededor de la meta</span></div><div class="mgrid2">
       ${[['k1', 'Cumplimiento en fecha'], ['k2', 'Salud del portafolio'], ['k3', 'Tasa de implementación'], ['k4', 'Impacto validado']].map(([k, n]) => `<label class="f"><span>${n}</span><div class="pin"><input class="in" type="number" min="0" max="100" data-meta="${k}" value="${META[k]}"><b>%</b></div></label>`).join('')}</div>
@@ -1400,7 +1415,7 @@ function renderAjustes() {
   document.querySelectorAll('[data-nt]').forEach(c => c.onchange = () => { const [k, i] = c.dataset.nt.split(':'); CFG.notif[k][+i] = c.checked; guardar(() => DB.config(), 'Configuración aplicada a todo el equipo'); });
   if (g('uinv')) g('uinv').onclick = () => eqForm();
   document.querySelectorAll('[data-ue]').forEach(b => b.onclick = () => eqForm(b.dataset.ue));
-  document.querySelectorAll('[data-ut]').forEach(sl => sl.onchange = () => { const p = PERS[sl.dataset.ut]; p.t = sl.value === 'Usuario' ? 'usuario' : 'admin'; p.tipo = sl.value; p.admin = p.t === 'admin'; guardar(() => DB.perfilAdmin(sl.dataset.ut, p), `${p.n} ahora es ${sl.value.toLowerCase()}`); render(); });
+  document.querySelectorAll('[data-ut]').forEach(sl => sl.onchange = () => { const p = PERS[sl.dataset.ut]; p.t = { Usuario: 'usuario', Becario: 'becario', Administradora: 'admin' }[sl.value]; p.tipo = sl.value; p.admin = p.t === 'admin'; guardar(() => DB.perfilAdmin(sl.dataset.ut, p), `${p.n} ahora es ${sl.value.toLowerCase()}`); render(); });
   document.querySelectorAll('[data-ua]').forEach(c => c.onchange = () => { const p = PERS[c.dataset.ua]; p.off = !c.checked; guardar(() => DB.perfilAdmin(c.dataset.ua, p)); toast(c.checked ? `${p.n} reactivado` : `${p.n} desactivado`); });
   if (g('msave')) g('msave').onclick = () => { document.querySelectorAll('[data-meta]').forEach(i => META[i.dataset.meta] = Math.max(0, Math.min(100, +i.value || 0))); guardar(() => DB.config(), 'Metas guardadas. El Dashboard ya las usa.'); };
   document.querySelectorAll('[data-cadd]').forEach(b => b.onclick = () => { const ci = +b.dataset.cadd, v = document.querySelector(`[data-cin="${ci}"]`).value.trim(); if (!v) return; const arr = S._cats[ci][1]; arr.push(v); guardar(() => DB.catalogoAgregar(CAT_TIPO[S._cats[ci][0]], v, arr.length)); render(); });
@@ -1448,7 +1463,7 @@ function renderAcProy() {
   document.getElementById('main').innerHTML = `
     <div class="top"><h1>Mis proyectos</h1><span class="date">Área ${esc(PERS[S.yo].area)}</span><div class="acts">${verComo()}</div></div>
     <div class="tools"><div class="seg" id="actab">${['Activo', 'Terminado'].map(t => `<button data-t="${t}" class="${tab === t ? 'on' : ''}">${t === 'Activo' ? 'Activos' : 'Terminados'} · ${ps.filter(p => p.est === t).length}</button>`).join('')}</div></div>
-    ${list.length ? `<div class="pgal">${list.map(p => { const v = avance(p), en = entregablesDe(p); return `<button class="pcard" data-acp="${p.id}"><div class="pcov" style="--c:${p.c}${fondoFoto(p.foto)}"><span class="chip">${esc(p.tipo)}</span>${en.some(a => extEst(a) === 'Por validar') ? '<span class="chip warn">Por revisar</span>' : ''}</div>
+    ${list.length ? `<div class="pgal">${list.map(p => { const v = avance(p), en = entregablesDe(p); return `<button class="pcard" data-acp="${p.id}"><div class="pcov" style="--c:${p.c}${fondoFoto(p.foto)}"><span class="chip">${esc(p.tipo)}</span>${p.sb ? '<span class="chip sbc">Standby</span>' : ''}${en.some(a => extEst(a) === 'Por validar') ? '<span class="chip warn">Por revisar</span>' : ''}</div>
       <div class="pbody"><div class="pt2">${esc(p.n)}</div><div class="pinst">${esc(p.inst)}</div><div class="pgrid"><div><small>Solicitud</small><b>${fs(p.fsol)}</b></div><div><small>Compromiso</small><b>${fs(p.comp)}</b></div><div><small>Entregables</small><b>${en.filter(a => extEst(a) === 'Aprobado').length}/${en.length}</b></div></div>
       <div class="pfoot"><span>Avance</span><b>${v}%</b></div><div class="pbar"><i style="width:${Math.max(v, 2)}%;background:${p.c}"></i></div></div></button>`; }).join('')}</div>` : '<div class="empty">No hay proyectos en esta vista.</div>'}`;
   bindVerComo();
@@ -1472,7 +1487,7 @@ function extBloque(p) {
 function acProyecto(id) {
   const p = PROY.find(x => x.id === id), v = avance(p), en = entregablesDe(p).sort((a, b) => a.f.localeCompare(b.f)), eq = [...new Set(A.filter(a => a.p === p.id).map(a => a.r))];
   openSheet(`<div class="sh-h"><span class="chip dark" style="--c:${p.c}">${esc(p.tipo)}</span><span class="chip">${esc(p.inst)}</span><span class="chip ${p.est === 'Activo' ? 'id' : 'ok'}">${p.est}</span>${X}</div>
-    <div class="ban" style="--c:${p.c}${fondoFoto(p.foto, true)}"></div><h2 class="ptitle">${esc(p.n)}</h2>
+    <div class="ban" style="--c:${p.c}${fondoFoto(p.foto, true)}"></div><h2 class="ptitle">${esc(p.n)}</h2>${sbBanner(p)}
     <div class="dl"><div><small>Área solicitante</small><b>${esc(p.area)}</b></div><div><small>Fecha de solicitud</small><b>${fs(p.fsol)}</b></div><div><small>Fecha compromiso</small><b>${fs(p.comp)}</b></div>${p.est === 'Terminado' ? `<div><small>Terminado</small><b>${fs(p.fter)}</b></div>` : ''}</div>
     <div class="adv"><b>${v}%</b><div><div class="pbar"><i style="width:${Math.max(v, 2)}%;background:${p.c}"></i></div><small>Avance general del proyecto</small></div></div>
     <h3 class="sh3">Equipo responsable</h3><div class="people">${eq.map(k => `<div class="person">${av(k, 30)}<div><b>${esc(PERS[k].n)}</b><small>${esc(PERS[k].rol)}</small></div></div>`).join('')}</div>
@@ -1606,14 +1621,15 @@ document.getElementById('navProg').onclick = () => { S.view = 'prog'; closeSheet
    DATOS: conexión con Supabase, carga y guardado
    ===================================================================== */
 const CONF = window.ID_CONFIG;
-const puedeCrearP = () => !!PERS[S.yo] && (PERS[S.yo].admin || PERS[S.yo].t === 'usuario');
-const participa = p => !!p && !!PERS[S.yo] && PERS[S.yo].t === 'usuario' && (p.eq || []).includes(S.yo);
+const esBec = () => !!PERS[S.yo] && PERS[S.yo].t === 'becario';
+const puedeCrearP = () => !!PERS[S.yo] && (PERS[S.yo].admin || ['usuario', 'becario'].includes(PERS[S.yo].t));
+const participa = p => !!p && !!PERS[S.yo] && ['usuario', 'becario'].includes(PERS[S.yo].t) && (p.eq || []).includes(S.yo);
 const puedeAgregarAct = p => gestiona(p) || participa(p);
-const gestionaAct = a => !!a && (gestiona(pj(a.p)) || (a.creador && a.creador === S.yo));
+const gestionaAct = a => !!a && (gestiona(pj(a.p)) || (a.creador && a.creador === S.yo && !esBec()));
 const gestiona = p => !!p && !!PERS[S.yo] && (PERS[S.yo].admin || (PERS[S.yo].t === 'usuario' && p.creador === S.yo));
 const SB = window.supabase.createClient(CONF.supabaseUrl, CONF.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }));
-const TIPO_LABEL = { maestra: 'Administradora maestra', admin: 'Administradora', usuario: 'Usuario', area: 'Área solicitante' };
+const TIPO_LABEL = { maestra: 'Administradora maestra', admin: 'Administradora', usuario: 'Usuario', becario: 'Becario', area: 'Área solicitante' };
 const loc = ts => { if (!ts) return null; const d = new Date(ts); return `${iso(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 const tsz = s => s ? new Date(s).toISOString() : null;
 const TIEMPO = {};
@@ -1636,7 +1652,7 @@ async function cargar() {
   fill(TIPOS, 'tipo_proyecto'); fill(INSTS, 'institucion'); fill(AREAS, 'area'); fill(MEDIOS_E, 'medio_entrega'); fill(MEDIOS, 'medio_retro');
   if (cfg) { Object.assign(META, cfg.metas || {}); CFG.horaRep = cfg.hora_rep || CFG.horaRep; CFG.horaAgenda = cfg.hora_agenda || CFG.horaAgenda; Object.entries(cfg.notif || {}).forEach(([k, v]) => { if (CFG.notif[k]) CFG.notif[k] = v; }); }
   vaciar(PROY);
-  proys.forEach(p => PROY.push({ id: p.id, n: p.nombre, c: p.color || '#8DC63F', comp: p.fcomp, fsol: p.fsol, tipo: p.tipo, inst: p.institucion, area: p.area, est: p.estado, fter: p.fter, foto: p.foto || null, creador: p.created_by,
+  proys.forEach(p => PROY.push({ id: p.id, n: p.nombre, c: p.color || '#8DC63F', comp: p.fcomp, fsol: p.fsol, tipo: p.tipo, inst: p.institucion, area: p.area, est: p.estado, sb: !!p.standby, sbr: p.standby_razon || '', sbd: p.standby_desde || null, fter: p.fter, foto: p.foto || null, creador: p.created_by,
     eq: peq.filter(x => x.proyecto_id === p.id).map(x => x.perfil_id),
     imp: p.imp_frec || p.imp_final ? { frec: p.imp_frec, medio: p.imp_medio, quien: p.imp_quien || '', com: p.imp_com || '', valor: p.imp_valor || '', impl: p.imp_impl, final: p.imp_final, por: p.imp_por, ffin: p.imp_ffin } : undefined }));
   vaciar(A);
@@ -1677,6 +1693,7 @@ const DB = {
     await q(SB.from('proyecto_equipo').delete().eq('proyecto_id', p.id));
     if (p.eq.length) await q(SB.from('proyecto_equipo').insert(p.eq.map(k => ({ proyecto_id: p.id, perfil_id: k }))));
   },
+  standby: p => q(SB.from('proyectos').update({ standby: !!p.sb, standby_razon: p.sb ? p.sbr : null, standby_desde: p.sb ? p.sbd : null, standby_por: p.sb ? S.yo : null }).eq('id', p.id)),
   estadoProyecto: p => q(SB.from('proyectos').update({ estado: p.est, fter: p.est === 'Terminado' ? (p.fter || HOY) : null, ...(p.est === 'Terminado' ? {} : { imp_frec: null, imp_final: false }) }).eq('id', p.id)),
   impacto: p => q(SB.from('proyectos').update({ imp_frec: p.imp.frec || null, imp_medio: p.imp.medio || null, imp_quien: p.imp.quien || null, imp_com: p.imp.com || null, imp_valor: p.imp.valor || null, imp_impl: p.imp.impl || null, imp_final: !!p.imp.final, imp_por: S.yo, imp_ffin: p.imp.final ? HOY : null }).eq('id', p.id)),
   actividad: (a, nuevo) => {
