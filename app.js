@@ -11,6 +11,7 @@ const toast = m => { const t = document.getElementById('toast'); t.textContent =
 const lunes = s => { const d = new Date(s + 'T12:00:00'); return add(s, -((d.getDay() + 6) % 7)); };
 
 const PERS = {};
+const areaResp = p => Object.keys(PERS).filter(k => PERS[k].ext && !PERS[k].off && PERS[k].area === p.area && !(p.eq || []).includes(k));
 const EQ = () => Object.fromEntries(Object.entries(PERS).filter(([, p]) => !p.ext));
 const PROY = [];
 const A = [];
@@ -260,7 +261,7 @@ function proyecto(id) {
 }
 
 const campos = (a, editable, p) => `
-  <label class="f"><span>Responsable</span>${editable && (gestiona(p) || a.creador === S.yo) ? `<select class="in" id="xr">${p.eq.map(k => `<option value="${k}" ${a.r === k ? 'selected' : ''}>${PERS[k].n}</option>`).join('')}</select>` : `<div class="ro">${av(a.r, 22)} ${esc(PERS[a.r].n)}</div>`}</label>
+  <label class="f"><span>Responsable</span>${editable && (gestiona(p) || a.creador === S.yo) ? `<select class="in" id="xr">${[...p.eq, ...areaResp(p)].map(k => `<option value="${k}" ${a.r === k ? 'selected' : ''}>${PERS[k].n}${PERS[k].ext ? ' · ' + esc(PERS[k].area) : ''}</option>`).join('')}</select>` : `<div class="ro">${av(a.r, 22)} ${esc(PERS[a.r].n)}</div>`}</label>
   <label class="f"><span>Supervisor de la actividad</span><select class="in" id="xs" ${editable ? '' : 'disabled'}>${Object.entries(EQ()).map(([k, x]) => `<option value="${k}" ${a.sup === k ? 'selected' : ''}>${x.n} · ${x.rol}</option>`).join('')}</select></label>
   <label class="f"><span>Inicio</span><input class="in" type="date" id="xi" value="${a.ini}" ${editable ? '' : 'disabled'}></label>
   <label class="f"><span>Fecha de entrega</span><input class="in" type="date" id="xf" value="${a.f}" ${editable ? '' : 'disabled'}></label>
@@ -321,7 +322,7 @@ function actividadForm(p) {
   const a = { r: gestiona(p) ? (p.eq.find(k => !PERS[k].admin) || p.eq[0]) : S.yo, sup: gestiona(p) ? S.yo : (p.eq.find(k => PERS[k] && PERS[k].admin && k !== S.yo) || S.yo), ini: HOY, f: add(HOY, 5), h: '17:00', ent: '', ubi: '', notas: '' };
   openSheet(`<div class="sh-h"><h2>Nueva actividad</h2>${X}</div><p class="sub">${esc(p.n)} · inicia como Pendiente.</p>
     <div class="fg"><label class="f full"><span>Actividad</span><input class="in" id="at" placeholder="Ej. 1.- Diagnóstico inicial"></label><p class="sub" style="grid-column:1/-1;margin:-4px 0 0">Las actividades se ordenan por nombre; numéralas (1.-, 2.-, 3.-) para fijar el orden.</p>
-      <label class="f"><span>Responsable</span><select class="in" id="xr">${p.eq.map(k => `<option value="${k}" ${a.r === k ? 'selected' : ''}>${PERS[k].n}</option>`).join('')}</select></label>
+      <label class="f"><span>Responsable</span><select class="in" id="xr">${[...p.eq, ...areaResp(p)].map(k => `<option value="${k}" ${a.r === k ? 'selected' : ''}>${PERS[k].n}${PERS[k].ext ? ' · ' + esc(PERS[k].area) : ''}</option>`).join('')}</select></label>
       ${campos(a, true, p).replace(/<label class="f"><span>Responsable<\/span>[\s\S]*?<\/label>/, '')}</div>
     <div class="sh-f"><button class="btn" id="ac">Cancelar</button><button class="btn dark" id="aok">Agregar actividad</button></div>`);
   document.getElementById('ac').onclick = () => proyecto(p.id);
@@ -757,6 +758,7 @@ const hashN = str => { let h = 2166136261; for (const c of str) { h ^= c.charCod
 const horasDia = (k, f) => { const t = (TIEMPO[k] || {})[f]; return t ? Math.round(t.s / 360) / 10 : 0; };
 const horasPost = (k, f) => { const t = (TIEMPO[k] || {})[f]; return t ? Math.round(t.post / 360) / 10 : 0; };
 const integrantes = () => Object.keys(EQ()).filter(k => k !== S.yo && !PERS[k].off);
+const conReporte = () => integrantes().filter(k => !PERS[k].gestion);
 function semanaDe(k, ws) {
   const we = add(ws, 6), dias = Array.from({ length: 7 }, (_, i) => add(ws, i));
   const xs = A.filter(a => a.r === k), prog = xs.filter(a => a.f >= ws && a.f <= we), hechas = prog.filter(a => a.st === 'Terminado');
@@ -790,7 +792,7 @@ function renderEq() {
         <div class="ec-st"><div><b>${s.proys}</b><small>Proyectos activos</small></div><div><b>${s.abiertas}</b><small>Actividades abiertas</small></div><div><b class="${s.porRev ? 'blue' : ''}">${s.porRev}</b><small>Por revisar</small></div><div><b class="${s.ajAct ? 'orange' : ''}">${s.ajAct}</b><small>Con ajustes en la semana</small></div></div>
         <div class="ec-time"><div class="et-h"><span>Tiempo en plataforma</span><b>${hfmt(s.tot)}</b>${FE.wk <= 0 ? `<em class="${dh >= 0 ? 'up' : 'down'}">${dh >= 0 ? '▲' : '▼'} ${hfmt(Math.abs(dh))} vs. ${FE.wk === 0 ? 'mismo corte de la semana anterior' : 'semana anterior'}</em>` : ''}</div>
           <div class="et-bars">${s.horas.map((h, i) => `<div class="${s.dias[i] === HOY ? 'today' : ''}"><i style="height:${h / mx * 100}%" title="${hfmt(h)}"></i><span>${DS[i]}</span></div>`).join('')}</div></div>
-        <div class="ec-rep"><span>Reporte de hoy</span>${repChip(k, HOY)}<em>${(() => { const r = repSemana(k, ws); return `Semana: ${r.env} enviado(s) · ${r.auto} sin enviar`; })()}</em></div>
+        ${P.gestion ? '<div class="ec-rep"><span>Reporte de cierre</span><em>No aplica · usuario Gestión</em></div>' : `<div class="ec-rep"><span>Reporte de hoy</span>${repChip(k, HOY)}<em>${(() => { const r = repSemana(k, ws); return `Semana: ${r.env} enviado(s) · ${r.auto} sin enviar`; })()}</em></div>`}
         <div class="ec-av"><div><span>Avance de la semana</span><b>${s.av}%</b></div><div class="pbar"><i style="width:${Math.max(s.av, 2)}%;background:${P.c}"></i></div><small>${s.hechas.length} de ${s.prog.length} actividades programadas · ${s.ajTot} ajuste(s) recibidos en total</small></div>
         <div class="ec-list">${prox.map(a => `<div class="ec-it"><i style="background:${pj(a.p).c}"></i><div><b>${esc(a.t)}</b><small>${esc(pj(a.p).n)} · ${a.st}</small></div><span class="kd ${vencida(a) ? 'late' : ''}">${a.f === HOY ? 'Hoy' : fs(a.f)} · ${a.h}</span></div>`).join('') || '<div class="sub">Sin actividades abiertas.</div>'}</div>
         <span class="icv-go">Ver desglose ›</span></button>`; }).join('')}</div>
@@ -827,11 +829,12 @@ function eqDetalle(k) {
 const genClave = () => { const c = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'; const a = new Uint32Array(10); crypto.getRandomValues(a); return Array.from(a, x => c[x % c.length]).join('').replace(/^(.{4})(.{3})(.{3})$/, '$1-$2-$3'); };
 function eqForm(k) {
   const P = k ? PERS[k] : { n: '', rol: '', c: PAL[Object.keys(EQ()).length % PAL.length], t: 'usuario', area: AREAS.find(a => a === 'Académico') || AREAS[0] }, maestra = !!PERS[S.yo].maestra;
-  const tipos = [['usuario', 'Usuario'], ['becario', 'Becario'], ['admin', 'Administradora'], ['area', 'Área solicitante']];
+  const tipos = [['usuario', 'Usuario'], ['becario', 'Becario'], ['gestion', 'Gestión'], ['admin', 'Administradora'], ['academico', 'Académico'], ['area', 'Área solicitante']];
+  const tSel = P.gestion ? 'gestion' : P.t === 'area' && P.area === 'Académico' ? 'academico' : P.t;
   openSheet(`<div class="sh-h"><h2>${k ? 'Editar usuario' : 'Crear usuario'}</h2>${X}</div>
     <div class="fg"><label class="f"><span>Nombre</span><input class="in" id="qn" value="${esc(P.n)}" ${k ? 'disabled' : ''}></label><label class="f"><span>Rol o puesto</span><input class="in" id="qr" value="${esc(P.rol)}" ${maestra ? '' : 'disabled'}></label>
       ${k ? `<div class="f full"><span>Correo</span><div class="ro">${esc(P.email || '')}</div></div>` : '<label class="f full"><span>Correo</span><input class="in" type="email" id="qe" placeholder="nombre@grupoexponencial.com" autocomplete="off"></label>'}
-      <label class="f"><span>Tipo de usuario</span><select class="in" id="qt" ${maestra && !(k && P.maestra) ? '' : 'disabled'}>${k && P.maestra ? '<option>Administradora maestra</option>' : tipos.map(([v, l]) => `<option value="${v}" ${P.t === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label class="f"><span>Tipo de usuario</span><select class="in" id="qt" ${maestra && !(k && P.maestra) ? '' : 'disabled'}>${k && P.maestra ? '<option>Administradora maestra</option>' : tipos.map(([v, l]) => `<option value="${v}" ${tSel === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label class="f" id="qaw" style="${P.t === 'area' ? '' : 'display:none'}"><span>Área</span><select class="in" id="qa">${AREAS.map(a => `<option ${P.area === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select></label>
       ${maestra && !(k && P.maestra) ? `<div class="f full"><span>${k ? 'Nueva contraseña (déjala vacía para no cambiarla)' : 'Contraseña'}</span><div class="pwrow"><input class="in" type="text" id="qp" autocomplete="new-password" placeholder="Mínimo 8 caracteres" value="${k ? '' : genClave()}"><button type="button" class="btn sm" id="qgen">Generar</button><button type="button" class="btn sm" id="qcopy">Copiar</button></div></div>` : ''}
       ${maestra && !(k && P.maestra) ? fotoCampo(k, 'qfoto', k ? 'Se guarda al elegirla.' : 'Se guarda al crear el usuario.') : ''}
@@ -850,13 +853,13 @@ function eqForm(k) {
   if (g('qgen')) g('qgen').onclick = () => { g('qp').value = genClave(); };
   if (g('qcopy')) g('qcopy').onclick = async () => { const v = g('qp').value; if (!v) return; try { await navigator.clipboard.writeText(v); toast('Contraseña copiada'); } catch (e) { g('qp').select(); toast('Selecciónala y cópiala manualmente'); } };
   if (g('qok')) g('qok').onclick = async () => {
-    const n = g('qn').value.trim(), rol = g('qr').value.trim(), t = g('qt').value, area = g('qa').value, pw = g('qp') ? g('qp').value.trim() : '';
+    const tSel2 = g('qt').value, ges = tSel2 === 'gestion', n = g('qn').value.trim(), rol = g('qr').value.trim(), t = ges ? 'usuario' : tSel2 === 'academico' ? 'area' : tSel2, area = tSel2 === 'academico' ? 'Académico' : g('qa').value, pw = g('qp') ? g('qp').value.trim() : '';
     if (!n) { toast('Escribe el nombre.'); return; }
     if ((!k || pw) && pw.length < 8) { toast('La contraseña debe tener al menos 8 caracteres.'); return; }
     const b = g('qok'); b.disabled = true;
     try {
-      if (k) { Object.assign(P, { rol, t, area: t === 'area' ? area : null }); await DB.perfilAdmin(k, P); if (pw) await DB.funcion('invitar', { accion: 'contrasena', id: k, password: pw }); toast(pw ? 'Usuario actualizado y contraseña cambiada' : 'Usuario actualizado'); }
-      else { const email = g('qe').value.trim(); if (!email) { toast('Escribe el correo.'); b.disabled = false; return; } const r = await DB.funcion('invitar', { accion: 'crear', email, password: pw, nombre: n, rol, tipo: t, area, color: P.c });
+      if (k) { Object.assign(P, { rol, t, area: t === 'area' ? area : null }); await DB.perfilAdmin(k, P); await q(SB.rpc('marcar_gestion', { p: k, p_valor: ges })); if (pw) await DB.funcion('invitar', { accion: 'contrasena', id: k, password: pw }); toast(pw ? 'Usuario actualizado y contraseña cambiada' : 'Usuario actualizado'); }
+      else { const email = g('qe').value.trim(); if (!email) { toast('Escribe el correo.'); b.disabled = false; return; } const r = await DB.funcion('invitar', { accion: 'crear', email, password: pw, nombre: n, rol, tipo: t, area, color: P.c }); if (ges && r && r.id) await q(SB.rpc('marcar_gestion', { p: r.id, p_valor: true }));
         if (fotoNueva && r && r.id) { PERS[r.id] = PERS[r.id] || { n, c: P.c }; try { await subirFoto(r.id, fotoNueva); } catch (e) { toast('Usuario creado, pero la foto no se pudo subir: ' + e.message); } }
         toast(`Usuario creado. Comparte con ${n} su correo y contraseña.`); }
       closeSheet(); await recargar();
@@ -887,8 +890,9 @@ const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
 const enMes = (f, m0, m1) => f && f >= m0 && f <= m1;
 // La administradora maestra no impacta los 4 KPIs: no cuentan sus actividades ni los proyectos donde solo participa ella.
 const esMaestra = k => !!(PERS[k] && PERS[k].maestra);
-const cuentaAct = a => !esMaestra(a.r) && !(a.p && (PROY.find(x => x.id === a.p) || {}).sb);
-const cuentaProy = p => !p.sb && (p.eq || []).some(k => PERS[k] && !esMaestra(k));
+const sinKPI = k => esMaestra(k) || !!(PERS[k] && PERS[k].gestion);
+const cuentaAct = a => !sinKPI(a.r) && !(a.p && (PROY.find(x => x.id === a.p) || {}).sb);
+const cuentaProy = p => !p.sb && (p.eq || []).some(k => PERS[k] && !sinKPI(k));
 function calcDash() {
   const base = new Date(HOY.slice(0, 8) + '01T12:00:00'); base.setMonth(base.getMonth() + FD.mo);
   const m0 = iso(base), m1 = iso(new Date(base.getFullYear(), base.getMonth() + 1, 0, 12)), R = m1 < HOY ? m1 : HOY;
@@ -1293,7 +1297,7 @@ function repSemana(k, ws) {
    NOTIFICACIONES: globos por pestaña y campana
    ===================================================================== */
 const NAVMAP = { rev: 'navRev', ini: 'navIni', dash: 'navDash', proy: 'navProy', inn: 'navInn', iniv: 'navIniv', prog: 'navProg', imp: 'navImp', ind: 'navInd', eq: 'navEq' };
-const SECN = { rev: 'Por revisar', proy: 'Proyectos', ind: 'Actividades individuales', inn: 'Innovación', iniv: 'Iniciativas', imp: 'Impacto validado', prog: 'Programas en curso', eq: 'Equipo' };
+const SECN = { rev: 'Por revisar', proy: 'Proyectos', ind: 'Actividades individuales', inn: 'Innovación', iniv: 'Iniciativas', imp: 'Impacto validado', prog: 'Programas', eq: 'Equipo' };
 function pendientesDe(k) {
   const yo = PERS[k], out = [], add2 = (view, tipo, txt, det, go, urg) => out.push({ view, tipo, txt, det, go, urg: !!urg });
   if (yo.ext) { porRevisarDe(k).forEach(({ a, p }) => add2('rev', 'rev', `Revisar entregable: ${a.t}`, `${p.n} · enviado el ${fs(a.ext.fenv)}`, () => acRevisar(a.id), true));
@@ -1320,7 +1324,7 @@ function pendientesDe(k) {
   if (yo.admin) {
     PROY.filter(p => p.est === 'Terminado' && !(p.imp && p.imp.final)).forEach(p => add2('imp', 'val', `Validar impacto: ${p.n}`, `${p.area} · terminado el ${fs(p.fter)}`, () => { S.view = 'imp'; render(); impForm(p.id); }, diasEntre(p.fter, HOY) > 15));
     PROGS.filter(g => g.est === 'En curso').forEach(g => eventosDia(HOY, [g]).forEach(e => add2('prog', 'ses', `${e.txt}: ${e.m.n}`, g.n, () => { S.view = 'prog'; render(); programa(g.id); })));
-    if (esHabil(HOY) && horaAhora() >= CFG.horaRep) integrantes().filter(x => x !== k && !repDe(x, HOY)).forEach(x => add2('eq', 'rep', `${PERS[x].n} no envió su reporte`, 'Se envió el resumen automático de las 19:00', () => { S.view = 'eq'; render(); eqDetalle(x); }, true));
+    if (esHabil(HOY) && horaAhora() >= CFG.horaRep) conReporte().filter(x => x !== k && !repDe(x, HOY)).forEach(x => add2('eq', 'rep', `${PERS[x].n} no envió su reporte`, 'Se envió el resumen automático de las 19:00', () => { S.view = 'eq'; render(); eqDetalle(x); }, true));
   }
   return out;
 }
@@ -1353,7 +1357,7 @@ const CFG = { horaRep: '19:00', horaAgenda: '09:00', notif: { agenda: [true, tru
 const NTIP = [['agenda', 'Agenda del día: mis actividades de hoy (9:00 a. m.)', 'Todos'], ['agendaEq', 'Agenda del equipo (9:00 a. m.)', 'Fernanda: todo el equipo · Ximena: colaboradores'], ['aj', 'Me regresan una actividad con ajustes', 'Todos'], ['rev', 'Tengo una actividad por revisar o autorizar', 'Todos'], ['venc', 'Una actividad mía venció', 'Todos'], ['inn', 'Comentarios en mis herramientas de innovación', 'Todos'], ['rep', 'Reporte de cierre de cada integrante', 'Fernanda y Ximena'], ['auto', 'Integrante que no envió su reporte (automático)', 'Fernanda y Ximena']];
 const FA = { tab: 'perfil' };
 const PERMS_EXT = 1;
-const PERMS = [['Ver Inicio, Proyectos, Innovación, Iniciativas y Actividades individuales', 1, 1, 1, 1], ['Ver Dashboard, Programas en curso, Impacto validado y Equipo', 1, 1, 0, 0], ['Crear proyectos y sus actividades', 1, 1, 'Sí, y gestiona los que crea', 'Sí, sin editarlos después'], ['Agregar actividades en proyectos donde participa', 1, 1, 1, 1], ['Editar actividades y cambiar fechas establecidas', 1, 1, 'Las suyas', 0], ['Editar cualquier proyecto, iniciativas y programas', 1, 1, 0, 0], ['Revisar, aprobar y pedir ajustes', 1, 1, 'Si es supervisor asignado', 'Si es supervisor asignado'], ['Enviar reporte de cierre del día', 1, 1, 1, 1], ['Poner proyectos en Standby', 1, 0, 0, 0], ['Crear usuarios, asignar contraseñas y tipo de usuario', 1, 0, 0, 0], ['Editar metas, catálogos, notificaciones y reportes automáticos', 1, 0, 0, 0]];
+const PERMS = [['Ver Inicio, Proyectos, Innovación, Iniciativas y Actividades individuales', 1, 1, 1, 1], ['Ver Dashboard, Programas, Impacto validado y Equipo', 1, 1, 0, 0], ['Crear proyectos y sus actividades', 1, 1, 'Sí, y gestiona los que crea', 'Sí, sin editarlos después'], ['Agregar actividades en proyectos donde participa', 1, 1, 1, 1], ['Editar actividades y cambiar fechas establecidas', 1, 1, 'Las suyas', 0], ['Editar cualquier proyecto, iniciativas y programas', 1, 1, 0, 0], ['Revisar, aprobar y pedir ajustes', 1, 1, 'Si es supervisor asignado', 'Si es supervisor asignado'], ['Enviar reporte de cierre del día', 1, 1, 1, 1], ['Poner proyectos en Standby', 1, 0, 0, 0], ['Crear usuarios, asignar contraseñas y tipo de usuario', 1, 0, 0, 0], ['Editar metas, catálogos, notificaciones y reportes automáticos', 1, 0, 0, 0]];
 const tipoDe = k => PERS[k].tipo;
 function renderAjustes() {
   const yo = PERS[S.yo], maestra = !!PERS[S.yo].maestra;
@@ -1372,10 +1376,10 @@ function renderAjustes() {
       <p class="sub" style="margin-top:10px">Los usuarios no pueden desactivar estos avisos. Los cambios aplican de inmediato para todo el equipo.</p></section>`;
   if (FA.tab === 'usuarios') body = `<section class="card"><div class="ch"><h3>Usuarios</h3><button class="btn dark sm r" id="uinv"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Crear usuario</button></div>
       <div class="tw"><table class="atab" style="min-width:720px"><thead><tr><th>Usuario</th><th>Rol</th><th>Tipo de usuario</th><th class="c">Activo</th><th></th></tr></thead><tbody>
-      ${Object.entries(PERS).map(([k, p]) => `<tr><td><span class="who">${av(k, 28)}<b>${esc(p.n)}</b></span></td><td>${esc(p.rol)}</td><td>${p.maestra ? '<span class="ichip" style="--c:#5E9A22">Administradora maestra</span>' : p.ext ? `<span class="ichip" style="--c:#5145CD">Área solicitante · ${esc(p.area)}</span>` : `<select class="fsel" data-ut="${k}">${['Usuario', 'Becario', 'Administradora'].map(t => `<option ${p.tipo === t ? 'selected' : ''}>${t}</option>`).join('')}</select>`}</td>
+      ${Object.entries(PERS).map(([k, p]) => `<tr><td><span class="who">${av(k, 28)}<b>${esc(p.n)}</b></span></td><td>${esc(p.rol)}</td><td>${p.maestra ? '<span class="ichip" style="--c:#5E9A22">Administradora maestra</span>' : p.ext ? `<span class="ichip" style="--c:${p.tipo === 'Académico' ? '#C8102E' : '#5145CD'}">${p.tipo === 'Académico' ? 'Académico' : 'Área solicitante · ' + esc(p.area)}</span>` : `<select class="fsel" data-ut="${k}">${['Usuario', 'Becario', 'Gestión', 'Administradora'].map(t => `<option ${p.tipo === t ? 'selected' : ''}>${t}</option>`).join('')}</select>`}</td>
         <td class="c">${p.maestra ? '—' : `<label class="tg"><input type="checkbox" data-ua="${k}" ${p.off ? '' : 'checked'}><span></span></label>`}</td><td>${p.maestra ? '' : `<button class="btn sm" data-ue="${k}">Editar</button>`}</td></tr>`).join('')}</tbody></table></div>
       <p class="sub" style="margin-top:10px">Un usuario inactivo ya no puede entrar a la plataforma, pero su historial se conserva.</p></section>
-    <section class="card"><div class="ch"><h3>Permisos por tipo de usuario</h3></div><div class="tw"><table class="atab ptab"><thead><tr><th>Permiso</th><th class="c">Administradora maestra</th><th class="c">Administradora</th><th class="c">Usuario</th><th class="c">Becario</th></tr></thead><tbody>
+    <section class="card"><div class="ch"><h3>Permisos por tipo de usuario</h3></div><div class="tw"><table class="atab ptab"><thead><tr><th>Permiso</th><th class="c">Administradora maestra</th><th class="c">Administradora</th><th class="c">Usuario</th><th class="c">Becario</th><th class="c">Gestión</th><th class="c">Académico</th><th class="c">Área solicitante</th></tr></thead><tbody>
       ${PERMS.map(([n, ...v]) => `<tr><td>${n}</td>${v.map(x => `<td class="c">${x === 1 ? '<span class="okc yes">✓</span>' : x === 0 ? '<span class="okc pen">–</span>' : `<small>${x}</small>`}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>`;
   if (FA.tab === 'metas') body = `<section class="card"><div class="ch"><h3>Metas mensuales de KPIs</h3><span class="sub r">"En la meta" = ±2 puntos alrededor de la meta</span></div><div class="mgrid2">
       ${[['k1', 'Cumplimiento en fecha'], ['k2', 'Salud del portafolio'], ['k3', 'Tasa de implementación'], ['k4', 'Impacto validado']].map(([k, n]) => `<label class="f"><span>${n}</span><div class="pin"><input class="in" type="number" min="0" max="100" data-meta="${k}" value="${META[k]}"><b>%</b></div></label>`).join('')}</div>
@@ -1415,7 +1419,7 @@ function renderAjustes() {
   document.querySelectorAll('[data-nt]').forEach(c => c.onchange = () => { const [k, i] = c.dataset.nt.split(':'); CFG.notif[k][+i] = c.checked; guardar(() => DB.config(), 'Configuración aplicada a todo el equipo'); });
   if (g('uinv')) g('uinv').onclick = () => eqForm();
   document.querySelectorAll('[data-ue]').forEach(b => b.onclick = () => eqForm(b.dataset.ue));
-  document.querySelectorAll('[data-ut]').forEach(sl => sl.onchange = () => { const p = PERS[sl.dataset.ut]; p.t = { Usuario: 'usuario', Becario: 'becario', Administradora: 'admin' }[sl.value]; p.tipo = sl.value; p.admin = p.t === 'admin'; guardar(() => DB.perfilAdmin(sl.dataset.ut, p), `${p.n} ahora es ${sl.value.toLowerCase()}`); render(); });
+  document.querySelectorAll('[data-ut]').forEach(sl => sl.onchange = () => { const p = PERS[sl.dataset.ut]; p.t = { Usuario: 'usuario', Becario: 'becario', Administradora: 'admin', 'Gestión': 'usuario' }[sl.value]; p.tipo = sl.value; p.admin = p.t === 'admin'; p.gestion = sl.value === 'Gestión'; guardar(async () => { await DB.perfilAdmin(sl.dataset.ut, p); await q(SB.rpc('marcar_gestion', { p: sl.dataset.ut, p_valor: p.gestion })); }, `${p.n} ahora es ${sl.value.toLowerCase()}`); render(); });
   document.querySelectorAll('[data-ua]').forEach(c => c.onchange = () => { const p = PERS[c.dataset.ua]; p.off = !c.checked; guardar(() => DB.perfilAdmin(c.dataset.ua, p)); toast(c.checked ? `${p.n} reactivado` : `${p.n} desactivado`); });
   if (g('msave')) g('msave').onclick = () => { document.querySelectorAll('[data-meta]').forEach(i => META[i.dataset.meta] = Math.max(0, Math.min(100, +i.value || 0))); guardar(() => DB.config(), 'Metas guardadas. El Dashboard ya las usa.'); };
   document.querySelectorAll('[data-cadd]').forEach(b => b.onclick = () => { const ci = +b.dataset.cadd, v = document.querySelector(`[data-cin="${ci}"]`).value.trim(); if (!v) return; const arr = S._cats[ci][1]; arr.push(v); guardar(() => DB.catalogoAgregar(CAT_TIPO[S._cats[ci][0]], v, arr.length)); render(); });
@@ -1530,7 +1534,7 @@ function acRetro(id) {
 
 function pintarCierre() {
  const cd = document.getElementById('closeday'), r = repDe(S.yo, HOY);
-    if (!esHabil(HOY) || esExt(S.yo)) cd.innerHTML = '';
+    if (!esHabil(HOY) || esExt(S.yo) || esGes(S.yo)) cd.innerHTML = '';
     else if (r && !r.auto) cd.innerHTML = `<div class="cd-in done"><b>Día cerrado ✓</b><small>Reporte enviado a las ${r.h}.</small></div>`;
     else cd.innerHTML = `<div class="cd-in solo"><button id="cdbtn">Enviar reporte</button></div>`;
     const b = document.getElementById('cdbtn'); if (b) b.onclick = cierreDia; 
@@ -1549,13 +1553,13 @@ const esMovil = () => S.phone || window.innerWidth <= 760;
 function pintarMovil() {
   document.body.classList.toggle('m', esMovil());
   const tb = document.getElementById('tabbar'); if (!tb) return;
-  const yo = PERS[S.yo], set = yo.ext ? TABS.ext : yo.admin ? TABS.admin : TABS.user;
+  const yo = PERS[S.yo], set = yo.ext ? (esAcad(S.yo) ? TABS.acad : TABS.ext) : yo.gestion ? TABS.ges : yo.admin ? TABS.admin : TABS.user;
   const badge = id => { const b = document.querySelector(`#${id} .b`); return b && b.style.display !== 'none' ? b.textContent : ''; };
   const icon = id => (document.querySelector(`#${id} svg`) || {}).outerHTML || '';
   const enMas = [...document.querySelectorAll('.side .nav button')].filter(b => b.offsetParent !== null || b.style.display !== 'none').filter(b => b.style.display !== 'none' && !set.some(t => t[0] === b.id));
   const masN = enMas.reduce((n, b) => n + (+badge(b.id) || 0), 0);
   tb.innerHTML = set.map(([id, n, v]) => `<button class="${S.view === v ? 'on' : ''}" data-tab="${id}">${icon(id)}<span>${n}</span>${badge(id) ? `<i>${badge(id)}</i>` : ''}</button>`).join('')
-    + (yo.ext ? '' : `<button data-tab="mas" class="${set.some(t => t[2] === S.view) ? '' : 'on'}"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>Más</span>${masN ? `<i>${masN}</i>` : ''}</button>`);
+    + (false ? '' : `<button data-tab="mas" class="${set.some(t => t[2] === S.view) ? '' : 'on'}"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>Más</span>${masN ? `<i>${masN}</i>` : ''}</button>`);
   tb.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { if (b.dataset.tab === 'mas') return menuMas(enMas.map(x => x.id)); document.getElementById(b.dataset.tab).click(); document.getElementById('scroller').scrollTo?.(0, 0); window.scrollTo(0, 0); });
   const mt = document.getElementById('mtop'); if (mt) { mt.innerHTML = `<span class="logo">${document.querySelector('.side .logo').innerHTML}</span><div><b>Innovación &amp; Disrupción</b><small>Grupo Exponencial</small></div>`; const bw = document.querySelector('#main .bellw'); if (bw && esMovil()) mt.appendChild(bw); }
   const pv = document.getElementById('phonebtn'); if (pv) { pv.style.display = window.innerWidth > 760 ? '' : 'none'; pv.textContent = S.phone ? 'Vista escritorio' : 'Vista app'; }
@@ -1576,20 +1580,20 @@ window.addEventListener('resize', () => pintarMovil());
 
 function render() {
   const ext = esExt(S.yo);
-  if (ext && !['ini', 'proy', 'rev', 'aj'].includes(S.view)) S.view = 'ini';
-  if (!ext && S.view === 'rev') S.view = 'ini';
-  ['navDash', 'navInn', 'navIniv', 'navProg', 'navImp', 'navInd', 'navEq'].forEach(id => { const b = document.getElementById(id); if (b && ext) b.style.display = 'none'; else if (b && !['navDash', 'navProg', 'navImp', 'navEq'].includes(id)) b.style.display = ''; });
-  document.getElementById('navRev').style.display = ext ? '' : 'none';
+  if ((ext || esGes(S.yo)) && !['ini', 'proy', 'rev', 'aj', ...(ext && !esAcad(S.yo) ? [] : ['prog'])].includes(S.view)) S.view = 'ini';
+  if (!ext && !esGes(S.yo) && S.view === 'rev') S.view = 'ini';
+  ['navDash', 'navInn', 'navIniv', 'navProg', 'navImp', 'navInd', 'navEq'].forEach(id => { const b = document.getElementById(id); if (b && (ext || esGes(S.yo))) b.style.display = 'none'; else if (b && !['navDash', 'navProg', 'navImp', 'navEq'].includes(id)) b.style.display = ''; });
+  document.getElementById('navRev').style.display = ext || esGes(S.yo) ? '' : 'none';
   document.getElementById('navRev').classList.toggle('on', S.view === 'rev');
-  document.getElementById('navProy').childNodes.forEach(n => { if (n.nodeType === 3 && n.textContent.trim()) n.textContent = ext ? 'Mis proyectos' : 'Proyectos'; });
-  if (['prog', 'imp', 'eq', 'dash'].includes(S.view) && !PERS[S.yo].admin) S.view = 'ini';
+  document.getElementById('navProy').childNodes.forEach(n => { if (n.nodeType === 3 && n.textContent.trim()) n.textContent = ext || esGes(S.yo) ? 'Mis proyectos' : 'Proyectos'; });
+  if (['prog', 'imp', 'eq', 'dash'].includes(S.view) && !PERS[S.yo].admin && !(S.view === 'prog' && (esCoordSch(S.yo) || esGes(S.yo) || esAcad(S.yo)))) S.view = 'ini';
   document.getElementById('navDash').style.display = PERS[S.yo].admin ? '' : 'none';
   document.getElementById('navDash').classList.toggle('on', S.view === 'dash');
   document.getElementById('navEq').style.display = PERS[S.yo].admin ? '' : 'none';
   document.getElementById('navEq').classList.toggle('on', S.view === 'eq');
   document.getElementById('navImp').style.display = PERS[S.yo].admin ? '' : 'none';
   document.getElementById('navImp').classList.toggle('on', S.view === 'imp');
-  document.getElementById('navProg').style.display = PERS[S.yo].admin ? '' : 'none';
+  document.getElementById('navProg').style.display = PERS[S.yo].admin || esCoordSch(S.yo) || esGes(S.yo) || esAcad(S.yo) ? '' : 'none';
   document.getElementById('navProg').classList.toggle('on', S.view === 'prog');
   document.getElementById('navIni').classList.toggle('on', S.view === 'ini');
   document.getElementById('navProy').classList.toggle('on', S.view === 'proy');
@@ -1646,7 +1650,7 @@ async function cargar() {
     tabla('actividades'), tabla('ajustes', x => x.order('created_at')), tabla('ext_revisiones', x => x.order('created_at')), tabla('individuales'), tabla('reportes_cierre'),
     tabla('innovaciones'), tabla('innovacion_comentarios', x => x.order('created_at')), tabla('iniciativas'), tabla('ini_acciones', x => x.order('orden')), tabla('programas'), tabla('tiempo_plataforma')]);
   vaciar(PERS);
-  perf.forEach(p => PERS[p.id] = { n: p.nombre || p.email, rol: p.rol || '', tipo: TIPO_LABEL[p.tipo], t: p.tipo, admin: ['maestra', 'admin'].includes(p.tipo), maestra: p.tipo === 'maestra', ext: p.tipo === 'area', area: p.area, c: p.color || '#2A6243', off: !p.activo, email: p.email, foto: p.foto || null, desde: p.created_at ? iso(new Date(p.created_at)) : null });
+  perf.forEach(p => PERS[p.id] = { n: p.nombre || p.email, rol: p.rol || '', tipo: p.gestion && p.tipo === 'usuario' ? 'Gestión' : p.tipo === 'area' && p.area === 'Académico' ? 'Académico' : TIPO_LABEL[p.tipo], t: p.tipo, gestion: !!p.gestion && p.tipo === 'usuario', admin: ['maestra', 'admin'].includes(p.tipo), maestra: p.tipo === 'maestra', ext: p.tipo === 'area', area: p.area, c: p.color || '#2A6243', off: !p.activo, email: p.email, foto: p.foto || null, desde: p.created_at ? iso(new Date(p.created_at)) : null });
   CATS = cats;
   const fill = (arr, t) => { const v = cats.filter(c => c.tipo === t).map(c => c.valor); arr.length = 0; arr.push(...v); };
   fill(TIPOS, 'tipo_proyecto'); fill(INSTS, 'institucion'); fill(AREAS, 'area'); fill(MEDIOS_E, 'medio_entrega'); fill(MEDIOS, 'medio_retro');
@@ -1957,5 +1961,1196 @@ function borrarProyecto(p) {
     closeSheet(); render(); toast(`Se eliminó "${p.n}".`);
   };
 }
+
+/* ===== v1.6 · Programas, Gestión, Académico y solicitudes ===== */
+/* =====================================================================
+   PROGRAMAS · catálogo, aperturas por generación, calendario general y
+   checklist de plataforma (Schoology). Datos iniciales: estimador ideal
+   UVM + calendarios de generaciones activas (UVM e IBERO).
+   ===================================================================== */
+const PINSTS = ['UVM B2C', 'UVM Carrusel', 'IBERO', 'IADA', 'Exponencial B2B', 'UVM B2B'];
+const PICOL = { 'UVM B2C': '#C8102E', 'UVM Carrusel': '#A50F2D', 'IBERO': '#6B2C91', 'IADA': '#0E7C86', 'Exponencial B2B': '#1F5FBF', 'UVM B2B': '#D9414F' };
+const MARCAS = [
+  { k: 'UVM', n: 'UVM', d: 'Universidad del Valle de México · B2C, Carrusel y B2B', c: '#C8102E' },
+  { k: 'IBERO', n: 'IBERO', d: 'IBERO Puebla · Educación Continua', c: '#6B2C91' },
+  { k: 'Exponencial', n: 'Exponencial', d: 'Grupo Exponencial · programas B2B', c: '#1F5FBF' },
+  { k: 'IADA', n: 'IADA', d: 'Instituto IADA', c: '#0E7C86' }];
+const marcaDe = i => /^UVM/.test(i) ? 'UVM' : i === 'IBERO' ? 'IBERO' : /^Exponencial/.test(i) ? 'Exponencial' : i === 'IADA' ? 'IADA' : i;
+const colorDe = i => PICOL[i] || (MARCAS.find(m => m.k === marcaDe(i)) || { c: '#2A6243' }).c;
+const IMG = { cov: {}, logo: {} };
+const logoDe = i => IMG.logo[marcaDe(i)] || null;
+// Tipos de fecha en tonos verdes: versión oscura (fondos claros) y clara (calendario verde)
+const PTCOL = { 'Apertura del programa': '#1F5337', 'Visualización en plataforma': '#5E9A22', 'Sesión plenaria': '#2E8B57', 'Sesión de seguimiento': '#4F7A1C', 'Sesión informativa': '#1F7F6A', 'Sesión de mentoría': '#6B7F1A', 'Sesión de benchmarking': '#857A1A' };
+const PTCOL_L = { 'Apertura del programa': '#F1FADF', 'Visualización en plataforma': '#B9E07F', 'Sesión plenaria': '#7FD6A4', 'Sesión de seguimiento': '#A6D35A', 'Sesión informativa': '#6FD3BD', 'Sesión de mentoría': '#D4E38A', 'Sesión de benchmarking': '#E6D27A' };
+const tcol = t => PTCOL[t] || '#557A62';
+const tcolL = t => PTCOL_L[t] || '#B7CBB9';
+const TCORTO = { 'Apertura del programa': 'Apertura', 'Visualización en plataforma': 'Visualización', 'Sesión plenaria': 'Plenaria', 'Sesión de seguimiento': 'Seguimiento', 'Sesión informativa': 'Informativa', 'Sesión de mentoría': 'Mentoría', 'Sesión de benchmarking': 'Benchmarking' };
+const tcorto = t => TCORTO[t] || t.replace(/^Sesi[oó]n( de)? /i, '');
+const ESTRUCT = ['Módulos', 'Bloques', 'Sesiones'];
+const SES_TIPOS = ['Sesión plenaria', 'Sesión de seguimiento', 'Sesión informativa', 'Sesión de mentoría', 'Sesión de benchmarking'];
+const esSesion = t => !['Apertura del programa', 'Visualización en plataforma'].includes(t);
+const grupoInst = i => i === 'UVM B2C' || i === 'UVM Carrusel' ? 'UVM B2C y UVM Carrusel' : i;
+const pgRO = () => !!(PERS[S.yo] && PERS[S.yo].ext);
+const PG = { feed: [], ok: {}, pub: {}, view: 'home', mo: 0, ft: '', fi: '', fq: '', cq: '', ci: '', cmodo: 'gal', ag: null, coord: null, chk: {}, abiertas: {} };
+const CATP = [], GENS = [];
+
+// ---------- utilidades de fecha ----------
+const dOf = s => new Date(s + 'T12:00:00');
+const pDias = (a, b) => Math.round((dOf(b) - dOf(a)) / 864e5);
+const mesDe = s => s.slice(0, 7);
+const mesNombre = m => mesL(m + '-01');
+const DSEM = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const flarga = s => `${DSEM[dOf(s).getDay()]} ${fs(s)}`;
+const sumaMeses = (s, n) => { const d = dOf(s), dia = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + n); const ult = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); d.setDate(Math.min(dia, ult)); return iso(d); };
+const mismoDiaSemana = (orig, nueva) => { const w0 = dOf(orig).getDay(), w1 = dOf(nueva).getDay(); let k = (w0 - w1 + 7) % 7; if (k > 3) k -= 7; return add(nueva, k); };
+
+// ---------- plantilla de checklist (estándar configurable) ----------
+const OPC_DEF = { banner: 1, video: 1, kick: 1, carta: 1, calendario: 1, req: 1, cvp: 1, admin: 1, acceso: 1, manual: 1, cv: 1, material: 1, bench: 0, eval: 1, lectura: 1, tarea: 1, foro: 1, grab: 1, adicional: 0, final: 0, cert: 0, cierre: 0 };
+const OPC_TXT = {
+  ini: [['banner', 'Banner de bienvenida'], ['video', 'Video de bienvenida'], ['kick', 'Grabación del Kick Off']],
+  car: [['carta', 'Parámetros del programa · Carta compromiso'], ['calendario', 'Calendario global de la generación'], ['req', 'Requerimientos y créditos'], ['cvp', 'CV de la plantilla académica'], ['admin', 'Carpeta administrativa (guías de pago y directorio)']],
+  mod: [['acceso', 'Acceso a clases'], ['manual', 'Manual del participante'], ['cv', 'CV del profesor'], ['material', 'Material del profesor'], ['bench', 'Benchmarking'], ['eval', 'Evaluación conceptual'], ['lectura', 'Reporte de lectura (lectura + evaluación)'], ['tarea', 'Tarea del profesor'], ['foro', 'Foro de discusión'], ['grab', 'Grabaciones de las sesiones sincrónicas'], ['adicional', 'Material adicional']],
+  cie: [['final', 'Trabajo final'], ['cert', 'Proceso de certificación'], ['cierre', 'Grabación de la sesión de cierre']],
+};
+const nomProf = p => [p && p.n, p && p.a].filter(Boolean).join(' ').trim();
+function genTpl(p) {
+  const o = { ...OPC_DEF, ...(p.opc || {}) }, N = p.nom, inst = p.inst.startsWith('UVM') ? 'UVM' : p.inst;
+  const profs = (p.mismo ? [p.profs[0]] : p.profs).map(x => typeof x === 'string' ? x : nomProf(x)).filter(Boolean);
+  const sec = [];
+  sec.push({ k: 'ini', s: 'Inicio', it: [o.banner && ['Banner', 'BIENVENIDOS'], o.video && ['Video', `Bienvenida ${inst}`], o.kick && ['Link', `Sesión Kick Off - ${N} (grabación)`]].filter(Boolean) });
+  const car = [];
+  if (o.carta) car.push(['PDF para subir', 'Parámetros del Programa › Carta Compromiso']);
+  if (o.calendario) car.push(['PDF', `Calendario Global › Calendario - ${N} (generación en curso)`]);
+  if (o.req) car.push(['PDF', `Requerimientos y Créditos › Requerimientos y Créditos - ${N}`]);
+  if (o.cvp) [...new Set(profs)].forEach(x => car.push(['PDF', `CV de Plantilla › CV ${x}`]));
+  if (o.cvp && p.coord && p.coord.si) car.push(['PDF', `CV de Plantilla › CV ${nomProf(p.coord)} (coordinación)`]);
+  if (o.admin) car.push(['PDF', 'Carpeta Administrativa › Guía para transferencia bancaria'], ['PDF', 'Carpeta Administrativa › Guía para cargos con tarjeta'], ['PDF', `Carpeta Administrativa › Directorio ${inst}`]);
+  sec.push({ k: 'car', s: 'Carpetas', it: car });
+  const uni = p.est === 'Bloques' ? 'B' : p.est === 'Sesiones' ? 'S' : 'M';
+  p.units.forEach((u, i) => {
+    const k = `${uni}${i + 1}`, pr = p.mismo ? profs[0] : profs[i], it = [];
+    if (o.acceso) it.push(['Link', 'Acceso a clases']);
+    if (o.manual) it.push(['PDF', `Manual del participante ${N} - ${k}`]);
+    if (o.cv && pr) it.push(['PDF', `CV ${pr}`]);
+    if (o.material) it.push(['PDF', `Material del Profesor ${N} - ${k}`]);
+    if (o.bench) it.push(['PDF', `Benchmarking - ${k}`]);
+    if (o.eval) it.push(['Evaluación abierta', 'Evaluación Conceptual']);
+    if (o.lectura) it.push(['PDF', 'Reporte de Lectura › Lectura'], ['Evaluación', 'Reporte de Lectura › Evaluación']);
+    if (o.tarea) it.push(['PDF para subir', 'Tarea del Profesor']);
+    if (o.foro) it.push(['Foro', 'Foro de Discusión']);
+    if (o.grab) (p.ses || []).forEach(s => { for (let j = 1; j <= (+s.n || 0); j++) it.push(['Video', `${s.t} › Grabación · ${s.t} ${j} · ${k}`]); });
+    if (o.adicional) it.push(['PDF', 'Material adicional']);
+    sec.push({ k: 'mod', s: u.u || `${p.est.replace(/s$/, '')} ${i + 1}`, t: u.n, it });
+  });
+  if (o.final) sec.push({ k: 'cie', s: 'Trabajo final', t: 'Trabajo final', it: [['PDF para subir', 'Trabajo final'], ['PDF para subir', 'Evidencias del proceso final']] });
+  if (o.cert) sec.push({ k: 'cie', s: 'Proceso de certificación', t: 'Proceso de certificación', it: [['PDF para subir', 'Cuestionario ICCN'], ['PDF para subir', 'Requerimientos de fotografía'], ['PDF para subir', 'Formato de registro']] });
+  if (o.cierre) sec.push({ k: 'cie', s: 'Sesiones de cierre', t: 'Sesiones de cierre', it: [['Video', 'Grabación · Sesión de cierre']] });
+  return sec;
+}
+const tplDe = p => p.tpl || genTpl(p);
+const totalTpl = sec => sec.reduce((n, s) => n + s.it.length, 0);
+const ckK = (s, it) => `${s.s}|${it[0]}|${it[1]}`;
+const SEPF = ' › ';
+// Agrupa los elementos de una sección: archivos sueltos y carpetas con su contenido
+function agrupar(its) {
+  const out = [], idx = {};
+  its.forEach((x, i) => { const p = x[1].indexOf(SEPF); if (p < 0) { out.push({ i, it: x }); return; }
+    const f = x[1].slice(0, p), n = x[1].slice(p + SEPF.length); if (idx[f] == null) { idx[f] = out.length; out.push({ f, files: [] }); } out[idx[f]].files.push({ i, it: x, n }); });
+  return out;
+}
+
+// ---------- carga inicial ----------
+function cargarProgramas() {
+  if (CATP.length) return;
+  PRG_DATA.cat.forEach(c => CATP.push({ ...c, profs: c.profs.map(x => x || ''), coord: c.coord || { si: false, n: '', a: '' } }));
+  const unidad = (p, u) => { const n = u.slice(1); return (p && p.units[+n - 1]) || null; };
+  PRG_DATA.gens.forEach(g => {
+    const p = CATP.find(x => x.id === g.pid);
+    GENS.push({ ...g, id: `${g.pid}-g${g.gen}${g.mod ? '-m' + g.mod : ''}`, n: p ? p.n : g.nom, mes: mesDe(g.ap) });
+  });
+  try { const s = JSON.parse(localStorage.getItem('id-programas-v3') || 'null'); if (s) { Object.assign(PG.chk, s.chk || {}); if (s.coord) PG.coord = s.coord; Object.assign(PG.ok, s.ok || {}); if (Array.isArray(s.feed)) PG.feed.push(...s.feed); Object.assign(PG.pub, s.pub || {}); (s.nuevosP || []).forEach(p => { if (!CATP.some(x => x.id === p.id)) CATP.push(p); }); (s.nuevasG || []).forEach(g => { if (!GENS.some(x => x.id === g.id)) GENS.push(g); }); Object.entries(s.tpls || {}).forEach(([id, t]) => { const p = CATP.find(x => x.id === id); if (p) { p.tpl = t; p.tplEd = true; } }); } } catch (e) { }
+  try { const im = JSON.parse(localStorage.getItem('id-programas-img') || 'null'); if (im) { Object.assign(IMG.cov, im.cov || {}); Object.assign(IMG.logo, im.logo || {}); } } catch (e) { }
+  // Avance de ejemplo: lo ya ocurrido está en plataforma; lo próximo, en preparación
+  GENS.forEach(g => {
+    if (PG.chk[g.id]) return;
+    const sec = chkDe(g), st = {}, dias = pDias(g.ap, HOY);
+    let semilla = [...g.id].reduce((a, c) => a + c.charCodeAt(0), 0);
+    const azar = () => { semilla = (semilla * 9301 + 49297) % 233280; return semilla / 233280; };
+    sec.forEach(s => s.it.forEach((it, i) => {
+      const k = ckK(s, it), ses = grabEvento(g, it);
+      if (ses) { if (ses.f < add(HOY, -2) || (ses.f < HOY && azar() > .45)) st[k] = 1; return; }
+      const vis = s.k === 'mod' ? visDe(g, s) : g.ap;
+      const lim = vis || g.ap;
+      if (lim <= HOY) { if (azar() > .03) st[k] = 1; }
+      else if (pDias(HOY, lim) <= 10) { if (azar() > .45) st[k] = 1; }
+      else if (pDias(HOY, lim) <= 35 && s.k !== 'mod') { if (azar() > .6) st[k] = 1; }
+    }));
+    PG.chk[g.id] = st;
+  });
+  // Ejemplo: aperturas pasadas confirmadas; módulos ya visibles, publicados (casi todos)
+  GENS.forEach(g => { if (PG.ok[g.id] == null && g.ap < add(HOY, -3)) PG.ok[g.id] = g.ap; });
+  corriendo().forEach(r => { const k = `${r.g.id}|${r.u}`; if (PG.pub[k] == null && r.f < HOY && [...k].reduce((a, c) => a + c.charCodeAt(0), 0) % 9) PG.pub[k] = r.f; });
+  if (!PG.coord) PG.coord = Object.keys(PERS).find(k => !PERS[k].admin && !PERS[k].ext) || S.yo;
+}
+function guardarPG() { try { localStorage.setItem('id-programas-v3', JSON.stringify({ feed: PG.feed.slice(0, 60), chk: PG.chk, ok: PG.ok, pub: PG.pub, coord: PG.coord, nuevosP: CATP.filter(p => p.nuevo), nuevasG: GENS.filter(g => g.nueva), tpls: Object.fromEntries(CATP.filter(p => p.tplEd && !p.nuevo).map(p => [p.id, p.tpl])) })); } catch (e) { } }
+function guardarIMG() { try { localStorage.setItem('id-programas-img', JSON.stringify({ cov: Object.fromEntries(Object.entries(IMG.cov).filter(([k]) => k !== '__w')), logo: IMG.logo })); return true; } catch (e) { toast('La imagen es muy pesada para la vista previa; usa una más ligera.'); return false; } }
+function leerImagen(file, max = 520) {
+  return new Promise((ok, ko) => { const r = new FileReader(); r.onerror = ko; r.onload = () => { const im = new Image(); im.onerror = ko; im.onload = () => { const k = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); ok(c.toDataURL('image/webp', .9)); }; im.src = r.result; }; r.readAsDataURL(file); });
+}
+const portada = (p, cls = '') => { const c = colorDe(p.inst), img = IMG.cov[p.id], lg = logoDe(p.inst);
+  return img ? `<div class="pgcov has ${cls}" style="--c:${c}"><img src="${img}" alt="Portada de ${esc(p.nom)}"></div>`
+    : `<div class="pgcov ${cls}" style="--c:${c}"><span class="pgcov-n">${esc(p.nom)}</span>${lg ? `<img class="pgcov-lg" src="${lg}" alt="">` : `<span class="pgcov-m">${esc(marcaDe(p.inst))}</span>`}</div>`; };
+const esCoordSch = k => { try { cargarProgramas(); return PG.coord === k; } catch (e) { return false; } };
+const progDe = g => CATP.find(p => p.id === g.pid) || { n: g.nom, nom: g.nom, inst: g.inst, units: [], profs: [], ses: [], est: 'Módulos' };
+const etiquetaGen = g => `${g.nom} G${g.gen}${g.mod ? ` · M${g.mod}` : ''}`;
+
+// Checklist de una generación: en carrusel solo Inicio, Carpetas y el módulo que abre
+function chkDe(g) {
+  const p = progDe(g), sec = tplDe(p);
+  if (!g.mod) return sec;
+  return sec.filter(s => s.k !== 'mod' || s.s.replace(/\D/g, '') === String(g.mod) && !/t[ée]cnico/i.test(s.s));
+}
+const visDe = (g, s) => { const n = (s.s.match(/\d+/) || [])[0]; const e = n && g.ev.find(x => x.t === 'Visualización en plataforma' && x.u === 'M' + n); return e ? e.f : null; };
+// Une un elemento de grabación con su sesión del calendario
+function grabEvento(g, it) {
+  if (!/grabaci[oó]n/i.test(it[1]) || /kick off|cierre|demostraciones/i.test(it[1])) return null;
+  const m = it[1].match(/Sesi[oó]n(?: de)? (plenaria|seguimiento|informativa|mentor[ií]a|benchmarking|sincr[oó]nica)\s*(\d+)?\s*·\s*[MBS](\d+)/i);
+  if (!m) return null;
+  const tipo = { plenaria: 'Sesión plenaria', seguimiento: 'Sesión de seguimiento', informativa: 'Sesión informativa', mentoria: 'Sesión de mentoría', 'mentoría': 'Sesión de mentoría', benchmarking: 'Sesión de benchmarking', 'sincrónica': 'Sesión sincrónica', sincronica: 'Sesión sincrónica' }[m[1].toLowerCase()];
+  const n = +(m[2] || 1), u = 'M' + m[3];
+  return g.ev.find(e => e.t === tipo && e.u === u && (e.n || 1) === n) || null;
+}
+// Plataforma = todo lo que se sube antes de abrir; las grabaciones de sesiones se siguen aparte
+const esGrab = (g, it) => !!grabEvento(g, it);
+const cuentaPlat = g => { const st = PG.chk[g.id] || {}; let ok = 0, t = 0; chkDe(g).forEach(s => s.it.forEach(it => { if (esGrab(g, it)) return; t++; if (st[ckK(s, it)]) ok++; })); return [ok, t]; };
+const pctChk = g => { const [ok, t] = cuentaPlat(g); return t ? Math.round(ok * 100 / t) : 0; };
+const grabsDe = (g, u) => { const out = []; chkDe(g).forEach(s => s.it.forEach(it => { const e = grabEvento(g, it); if (e && (!u || e.u === u)) out.push({ s, it, e }); })); return out.sort((a, b) => a.e.f.localeCompare(b.e.f)); };
+const cuentaGrab = (g, u) => { const st = PG.chk[g.id] || {}, l = grabsDe(g, u).filter(x => x.e.f < HOY); return [l.filter(x => st[ckK(x.s, x.it)]).length, l.length]; };
+const pctAvance = g => { const fs2 = g.ev.map(e => e.f).filter(Boolean).sort(); if (!fs2.length) return 0; const a = fs2[0], b = fs2[fs2.length - 1]; if (HOY <= a) return 0; if (HOY >= b) return 100; return Math.round(pDias(a, HOY) * 100 / Math.max(1, pDias(a, b))); };
+const eventos = () => GENS.flatMap(g => g.ev.filter(e => e.f).map(e => ({ ...e, g })));
+
+// ---------- avisos para Coordinación de Schoology ----------
+function avisosHoy(f = HOY) {
+  const out = [], man = add(f, 1), sem = add(f, 7), ayer = add(f, -1);
+  GENS.forEach(g => {
+    if (g.ap === sem) out.push({ c: 'info', t: 'Apertura en una semana', d: `${etiquetaGen(g)} abre el ${flarga(g.ap)}. Verifica que todo esté en orden.`, g });
+    if (g.ap === man) {
+      out.push({ c: 'warn', t: 'Mañana abre un programa', d: `${etiquetaGen(g)}: revisa Schoology antes de la apertura.`, g });
+      const pc = pctChk(g); if (pc < 100) out.push({ c: 'bad', t: 'Recuerda llenar tus checklist de plataforma', d: `${etiquetaGen(g)} abre mañana y su checklist va en ${pc}%.`, g });
+    }
+  });
+  GENS.forEach(g => { if (g.ap <= f && g.ap >= add(f, -7) && !PG.ok[g.id]) out.push({ c: 'bad', t: 'Confirma que todo está en plataforma', d: `${etiquetaGen(g)} abrió el ${flarga(g.ap)} y falta tu confirmación.`, g }); });
+  corriendo().forEach(r => { const et = `${etiquetaGen(r.g)} · ${r.u.replace(/^M/, 'Módulo ')}`, k = `${r.g.id}|${r.u}`;
+    if (r.f === man) out.push({ c: 'warn', t: 'Mañana se publica un módulo', d: `${et}: revisa que la publicación esté programada en Schoology para el ${flarga(r.f)}.`, g: r.g, u: r.u });
+    if (r.f <= f && r.f >= add(f, -14) && !PG.pub[k]) out.push({ c: 'bad', t: 'Confirma que el módulo quedó publicado', d: `${et} se publicó el ${flarga(r.f)}. Revisa Schoology y marca "Módulo publicado".`, g: r.g, u: r.u }); });
+  const hoy = eventos().filter(e => e.f === f && esSesion(e.t)).sort((a, b) => (a.h || '').localeCompare(b.h || ''));
+  if (hoy.length) out.push({ c: 'ses', t: `Sesiones de hoy · ${hoy.length}`, lista: hoy });
+  const ay = eventos().filter(e => e.f === ayer && esSesion(e.t)).sort((a, b) => (a.h || '').localeCompare(b.h || ''));
+  if (ay.length) out.push({ c: 'mail', t: `Pide las grabaciones de ayer · ${ay.length}`, d: 'Envía el correo a la coordinación para que compartan las grabaciones de estas sesiones.', lista: ay, cerrado: true });
+  const pend = [];
+  GENS.forEach(g => { const st = PG.chk[g.id] || {}; chkDe(g).forEach(s => s.it.forEach((it, i) => { const e = grabEvento(g, it); if (e && e.f < f && !st[ckK(s, it)]) pend.push({ g, e, it }); })); });
+  if (pend.length) out.push({ c: 'bad', t: `Grabaciones sin subir · ${pend.length}`, d: 'Recordatorio diario hasta que se marquen en el checklist.', pend });
+  return out;
+}
+
+// ---------- vista principal ----------
+function renderProg() {
+  cargarProgramas();
+  if (PG.view === 'cat') return renderCatalogo();
+  if (PG.view === 'ape') return renderAperturas();
+  if (PG.view === 'apeg') return renderGrupo();
+  const base = new Date(HOY.slice(0, 8) + '01T12:00:00'); base.setMonth(base.getMonth() + PG.mo);
+  const mes = iso(base).slice(0, 7), mesHoy = HOY.slice(0, 7);
+  const aMes = GENS.filter(g => g.mes === mesHoy), semFin = add(HOY, 6);
+  const sesSem = eventos().filter(e => esSesion(e.t) && e.f >= HOY && e.f <= semFin).length;
+  const av = avisosHoy(), pendG = (av.find(a => a.pend) || { pend: [] }).pend.length;
+  const promMes = aMes.length ? Math.round(aMes.reduce((n, g) => n + pctChk(g), 0) / aMes.length) : 0;
+  const activos = GENS.filter(g => g.ev.some(e => e.f >= HOY)).length;
+  document.getElementById('main').innerHTML = `
+    <div class="top"><h1>Programas</h1><span class="date">${CATP.length} programas en catálogo · ${activos} generaciones activas</span>
+      <div class="acts">${pgRO() ? '<span class="pgro">Vista de consulta</span>' : `<button class="btn" id="pgnew"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Nuevo programa</button>
+        <button class="btn dark" id="pgape"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Aperturas del mes</button>`}</div></div>
+    <section class="band pgband"><div class="kp">
+      <div class="kpi"><div class="l"><span><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18"/></svg></span>Aperturas de ${MES[+mesHoy.slice(5) - 1]}</div><b>${aMes.length}</b><em>${promMes}% de checklist en promedio</em></div>
+      <div class="kpi"><div class="l"><span><svg viewBox="0 0 24 24"><path d="M15 10l4.5-2.5v9L15 14M4 7h11v10H4z"/></svg></span>Sesiones esta semana</div><b>${sesSem}</b><em>del ${fs(HOY)} al ${fs(semFin)}</em></div>
+      <div class="kpi"><div class="l"><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>Grabaciones por subir</div><b>${pendG}</b><em>${pendG ? 'recordatorio diario activo' : 'todo al día'}</em></div>
+      <div class="kpi"><div class="l"><span><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span>Programas en catálogo</div><b>${CATP.length}</b><em>${PINSTS.filter(i => CATP.some(p => p.inst === i)).length} instituciones</em></div>
+    </div></section>
+    ${mosaicos()}
+    <section class="card pgcal"><div class="ch"><h3>Calendario general</h3><span class="sub">Programa, generación y tipo de fecha</span>
+      <div class="r pgcal-nav"><button class="ibtn" id="pgprev" aria-label="Mes anterior">‹</button><b>${mesNombre(mes)}</b><button class="ibtn" id="pgnext" aria-label="Mes siguiente">›</button>${PG.mo ? '<button class="btn sm" id="pghoy">Hoy</button>' : ''}</div></div>
+      <div class="pgfil"><input class="in" id="pgq" placeholder="Buscar programa o nomenclatura" value="${esc(PG.fq)}">
+        <select class="fsel" id="pgfi"><option value="">Institución: todas</option>${PINSTS.map(i => `<option ${PG.fi === i ? 'selected' : ''}>${i}</option>`).join('')}</select>
+        <div class="pgtipos">${['', ...Object.keys(TCORTO), 'Otra sesión'].map(t => `<button class="${PG.ft === t ? 'on' : ''}" data-ft="${esc(t)}">${t ? `<i style="--c:${tcolL(t)}"></i>${t === 'Otra sesión' ? t : tcorto(t)}` : 'Todo'}</button>`).join('')}</div></div>
+      ${calMes(mes)}</section>
+`;
+  const g = id => document.getElementById(id);
+  if (g('pgnew')) g('pgnew').onclick = () => pgProgramaForm();
+  if (g('pgape')) g('pgape').onclick = () => aperturaForm();
+  g('pgprev').onclick = () => { PG.mo--; render(); }; g('pgnext').onclick = () => { PG.mo++; render(); };
+  if (g('pghoy')) g('pghoy').onclick = () => { PG.mo = 0; render(); };
+  g('pgq').oninput = e => { PG.fq = e.target.value; const c = document.querySelector('.pgcal .cg-w'); if (c) c.outerHTML = calMes(mes); enlazarCal(); };
+  g('pgfi').onchange = e => { PG.fi = e.target.value; render(); };
+  document.querySelectorAll('[data-ft]').forEach(b => b.onclick = () => { PG.ft = b.dataset.ft; render(); });
+  g('pgcat').onclick = () => { PG.view = 'cat'; render(); };
+  g('pgaps').onclick = () => { PG.view = 'ape'; render(); };
+  enlazarCal();
+}
+// Mosaicos de acceso: Catálogo y Aperturas
+function mosaicos() {
+  const porM = MARCAS.map(m => ({ ...m, n2: CATP.filter(p => marcaDe(p.inst) === m.k).length })).filter(m => m.n2);
+  const muestra = ['UVM Carrusel', 'IBERO', 'UVM B2C'].map(i => CATP.find(p => p.inst === i)).filter(Boolean);
+  const mesHoy = HOY.slice(0, 7), aMes = GENS.filter(g => g.mes === mesHoy), prox = gruposAp().filter(x => x.mes > mesHoy).sort((a, b) => a.mes.localeCompare(b.mes))[0];
+  const pc = aMes.length ? Math.round(aMes.reduce((n, g) => n + pctChk(g), 0) / aMes.length) : 0;
+  const listos = aMes.filter(g => PG.ok[g.id]).length, runMes = corriendo().filter(r => r.mes === mesHoy);
+  return `<div class="pgtiles">
+    <button class="pgtile cat" id="pgcat">
+      <div class="pgt-txt"><span class="pgt-k">Catálogo</span><b>Catálogo de programas</b><small>Galería o tabla, búsqueda por nombre o nomenclatura, portadas y edición del checklist de plataforma.</small>
+        <div class="pgt-st"><span><b>${CATP.length}</b>programas</span><span><b>${porM.length}</b>instituciones</span><span><b>${CATP.reduce((n, p) => n + totalTpl(tplDe(p)), 0).toLocaleString('es-MX')}</b>elementos de checklist</span></div>
+        <div class="pgt-ins">${porM.map(m => `<span style="--c:${m.c}"><i></i>${m.n} · ${m.n2}</span>`).join('')}</div></div>
+      <div class="pgt-art" aria-hidden="true">${muestra.map((p, k) => `<span class="pgt-card k${k}" style="--c:${colorDe(p.inst)}">${IMG.cov[p.id] ? `<img src="${IMG.cov[p.id]}" alt="">` : `<em>${esc(p.nom)}</em>`}<small>${esc(p.inst)}</small><i></i><i></i></span>`).join('')}</div>
+      <span class="pgt-go">Abrir catálogo <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></button>
+    <button class="pgtile ape" id="pgaps">
+      <div class="pgt-txt"><span class="pgt-k">Aperturas</span><b>Aperturas y checklist</b><small>Programas nuevos y programas corriendo por mes e institución, con su gestión en plataforma.</small>
+        <div class="pgt-st"><span><b>${aMes.length}</b>abren en ${MES[+mesHoy.slice(5) - 1]}</span><span><b>${listos}</b>confirmadas en plataforma</span><span><b>${runMes.filter(pubDe).length}/${runMes.length}</b>módulos corriendo publicados</span></div>
+        <div class="pgt-ins">${gruposAp().filter(x => x.mes === mesHoy).map(x => `<span style="--c:${colorDe(x.inst.split(' y ')[0])}"><i></i>${esc(x.inst)} · ${x.gens.length}</span>`).join('') || '<span>Sin aperturas este mes</span>'}</div></div>
+      <div class="pgt-art ring" aria-hidden="true"><span class="pgt-ring" style="--v:${pc}"><b>${pc}%</b><small>checklist del mes</small></span></div>
+      <span class="pgt-go">Ver aperturas <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></button>
+  </div>`;
+}
+function avisosCard(av, compacto) {
+  const P = PERS[PG.coord] || PERS[S.yo];
+  const ic = { info: '◷', warn: '!', bad: '!', ses: '●', mail: '✉' };
+  return `<section class="card pgav"><div class="ch"><h3>Avisos de Coordinación de Schoology</h3><span class="sub">${flarga(HOY).replace(/^./, c => c.toUpperCase())} · plataforma y grabaciones</span></div>
+    ${av.length ? `<div class="pgav-l">${av.map((a, i) => a.lista ? `<details class="pgav-i ${a.c}" data-avt="${i}" ${(a.cerrado || compacto ? PG.abiertas['av' + i] : PG.abiertas['av' + i] !== false) ? 'open' : ''}><summary><i>${ic[a.c]}</i><b>${a.t}</b><small>${a.d || 'Lista con programa, generación, tipo y número de sesión'}</small></summary>
+        <div class="pgses">${a.lista.map(e => `<button class="pgses-r" data-avg="${e.g.id}"><span class="h">${e.h || '—'}</span><span class="dot" style="--c:${tcol(e.t)}"></span><span><b>${esc(e.g.nom)} G${e.g.gen}</b> · ${esc(e.t)}${e.n ? ` ${e.n}` : ''} · ${e.u}<small>${esc(e.g.n)}</small></span></button>`).join('')}</div></details>`
+      : a.pend ? `<details class="pgav-i bad" data-avt="${i}" ${PG.abiertas['av' + i] ? 'open' : ''}><summary><i>${ic.bad}</i><b>${a.t}</b><small>${a.d}</small></summary>
+        <div class="pgses">${a.pend.slice(0, 40).map(x => `<button class="pgses-r" data-avg="${x.g.id}"><span class="h">${fs(x.e.f)}</span><span class="dot" style="--c:${tcol(x.e.t)}"></span><span><b>${esc(x.g.nom)} G${x.g.gen}</b> · ${esc(x.e.t)}${x.e.n ? ` ${x.e.n}` : ''} · ${x.e.u}<small>Falta marcar la grabación en el checklist</small></span></button>`).join('')}${a.pend.length > 40 ? `<p class="sub">y ${a.pend.length - 40} más</p>` : ''}</div></details>`
+      : `<div class="pgav-i ${a.c}" ${a.g ? `data-avg="${a.g.id}${a.u ? '¦' + a.u : ''}" role="button" tabindex="0"` : ''}><i>${ic[a.c]}</i><b>${a.t}</b><small>${esc(a.d)}</small></div>`).join('')}</div>`
+      : '<p class="sub">Sin avisos para hoy.</p>'}
+    <p class="note pgnote">También llegan por notificación y correo a ${esc(P.n)}: 7 días antes de cada apertura, 1 día antes (en rojo si el checklist no está completo), el día de las sesiones, al día siguiente para pedir grabaciones y a diario mientras falte marcar una grabación.</p></section>`;
+}
+function filtroEv(e) {
+  if (PG.fi && e.g.inst !== PG.fi) return false;
+  if (PG.ft) { if (PG.ft === 'Otra sesión') { if (TCORTO[e.t]) return false; } else if (e.t !== PG.ft) return false; }
+  const q = PG.fq.trim().toLowerCase();
+  if (q && !(`${e.g.nom} ${e.g.n} G${e.g.gen}`.toLowerCase().includes(q))) return false;
+  return true;
+}
+function calMes(mes) {
+  const evs = eventos().filter(e => mesDe(e.f) === mes && filtroEv(e));
+  const porDia = {}; evs.forEach(e => (porDia[e.f] = porDia[e.f] || []).push(e));
+  Object.values(porDia).forEach(l => l.sort((a, b) => (a.t === 'Apertura del programa' ? -1 : 0) - (b.t === 'Apertura del programa' ? -1 : 0) || (a.h || '99').localeCompare(b.h || '99')));
+  const d1 = dOf(mes + '-01'), off = (d1.getDay() + 6) % 7, ult = new Date(d1.getFullYear(), d1.getMonth() + 1, 0).getDate();
+  const celdas = [];
+  for (let i = 0; i < off; i++) celdas.push('<div class="cg-d out"></div>');
+  for (let d = 1; d <= ult; d++) {
+    const f = `${mes}-${String(d).padStart(2, '0')}`, l = porDia[f] || [];
+        let dentro;
+    if (l.length <= 3) dentro = l.map(e => `<span class="cg-e" style="--c:${tcolL(e.t)}"><b>${esc(e.g.nom)} G${e.g.gen}</b> ${tcorto(e.t)}${e.n ? ' ' + e.n : ''}</span>`).join('');
+    else { const por = {}; l.forEach(e => { const k = TCORTO[e.t] ? e.t : 'Otra sesión'; por[k] = (por[k] || 0) + 1; }); const tipos = Object.entries(por).sort((a, b) => b[1] - a[1]);
+      dentro = tipos.slice(0, 3).map(([t, n]) => `<span class="cg-e sum" style="--c:${tcolL(t)}"><b>${n}</b> ${n === 1 ? (t === 'Otra sesión' ? t.toLowerCase() : tcorto(t).toLowerCase()) : (t === 'Otra sesión' ? 'otras sesiones' : ({ Apertura: 'aperturas', Visualización: 'visualizaciones' }[tcorto(t)] || tcorto(t).toLowerCase() + 's'))}</span>`).join('') + `<span class="cg-m">Ver ${l.length} fechas</span>`; }
+    celdas.push(`<div class="cg-d ${f === HOY ? 'hoy' : ''} ${l.length ? 'has' : ''}" ${l.length ? `data-cgd="${f}" role="button" tabindex="0"` : ''}><span class="n">${d}</span>${dentro}</div>`);
+  }
+  const agenda = Object.keys(porDia).sort().map(f => `<div class="cg-ag" data-cgd="${f}" role="button" tabindex="0"><div class="cg-agf ${f === HOY ? 'hoy' : ''}"><b>${+f.slice(8)}</b><small>${DSEM[dOf(f).getDay()].slice(0, 3)}</small></div><div class="cg-agl">${porDia[f].slice(0, 4).map(e => `<span class="cg-e" style="--c:${tcolL(e.t)}"><b>${esc(e.g.nom)} G${e.g.gen}</b> ${tcorto(e.t)}${e.n ? ' ' + e.n : ''}${e.h ? ` · ${e.h}` : ''}</span>`).join('')}${porDia[f].length > 4 ? `<span class="cg-m">+${porDia[f].length - 4} más</span>` : ''}</div></div>`).join('');
+  return `<div class="cg-w"><div class="cg"><div class="cg-h">${['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map(x => `<span>${x}</span>`).join('')}</div><div class="cg-g">${celdas.join('')}</div></div>
+    <div class="cg-agenda">${agenda || '<p class="sub">Sin fechas este mes con los filtros elegidos.</p>'}</div>
+    <p class="cg-tot sub">${evs.length} fechas en ${mesNombre(mes)} · ${new Set(evs.map(e => e.g.id)).size} generaciones</p></div>`;
+}
+function enlazarCal() { document.querySelectorAll('[data-cgd]').forEach(c => { c.onclick = () => diaDetalle(c.dataset.cgd); c.onkeydown = e => { if (e.key === 'Enter') diaDetalle(c.dataset.cgd); }; }); }
+function diaDetalle(f) {
+  const l = eventos().filter(e => e.f === f && filtroEv(e)).sort((a, b) => (a.h || '99').localeCompare(b.h || '99'));
+  openSheet(`<div class="sh-h"><h2>${flarga(f).replace(/^./, c => c.toUpperCase())}</h2><span class="sub">${l.length} fecha(s) en el calendario general</span>${X}</div>
+    <div class="pgdl">${l.map(e => `<button class="pgdl-r" data-gd="${e.g.id}"><span class="h">${e.h || 'Todo el día'}</span><span class="tag" style="--c:${tcol(e.t)}">${esc(e.t)}${e.n ? ' ' + e.n : ''}</span><span class="t"><b>${esc(e.g.n)}</b><small>${esc(etiquetaGen(e.g))} · ${esc(e.g.inst)}${e.u ? ` · ${e.u}${e.mn ? ' · ' + esc(e.mn) : ''}` : ''}</small></span><em>›</em></button>`).join('')}</div>`, true);
+  document.querySelectorAll('[data-gd]').forEach(b => b.onclick = () => genDetalle(b.dataset.gd));
+}
+
+// ---------- catálogo ----------
+function renderCatalogo() {
+  const q = PG.cq.trim().toLowerCase();
+  const l = CATP.filter(p => (!PG.ci || p.inst === PG.ci) && (!q || `${p.nom} ${p.n}`.toLowerCase().includes(q))).sort((a, b) => a.inst.localeCompare(b.inst) || a.nom.localeCompare(b.nom));
+  const gensDe = p => GENS.filter(g => g.pid === p.id);
+  document.getElementById('main').innerHTML = `
+    <div class="top"><h1>Catálogo de programas</h1><span class="date"><button class="pgback" id="pgbk">‹ Programas</button> · ${l.length} de ${CATP.length} programas</span>
+      <div class="acts">${pgRO() ? '' : '<button class="btn dark" id="pgnew2"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Nuevo programa</button>'}</div></div>
+    <div class="tools pgtools"><input class="in" id="pgcq" placeholder="Buscar por nombre o nomenclatura" value="${esc(PG.cq)}">
+      <select class="fsel" id="pgci"><option value="">Institución: todas</option>${PINSTS.map(i => `<option ${PG.ci === i ? 'selected' : ''}>${i}</option>`).join('')}</select>
+      <div class="seg" id="pgmodo"><button data-m="gal" class="${PG.cmodo === 'gal' ? 'on' : ''}">Galería</button><button data-m="tab" class="${PG.cmodo === 'tab' ? 'on' : ''}">Tabla</button></div></div>
+    ${!l.length ? '<section class="card"><p class="sub">No hay programas con esa búsqueda.</p></section>' : PG.cmodo === 'tab'
+      ? `<section class="card"><div class="tw"><table class="atab pgtab"><thead><tr><th>Nomenclatura</th><th>Programa</th><th>Institución</th><th class="c">Estructura</th><th>Sesiones por ${'unidad'}</th><th class="c">Checklist</th><th class="c">Generaciones</th></tr></thead><tbody>${l.map(p => `<tr data-pv="${p.id}" role="button" tabindex="0"><td><span class="pgtn">${portada(p, 'mini')}<b>${esc(p.nom)}</b></span></td><td>${esc(p.n)}</td><td><span class="ichip" style="--c:${colorDe(p.inst)}">${p.inst}</span></td><td class="c">${p.units.length} ${p.est.toLowerCase()}</td><td>${p.ses.map(s => `${s.n} ${tcorto(s.t).toLowerCase()}`).join(' · ') || '—'}</td><td class="c">${totalTpl(tplDe(p))}</td><td class="c">${gensDe(p).length}</td></tr>`).join('')}</tbody></table></div></section>`
+      : `<div class="pggal">${l.map(p => { const gs = gensDe(p).sort((a, b) => b.gen - a.gen); return `<button class="pgcard wcov" data-pv="${p.id}" style="--c:${colorDe(p.inst)}">${portada(p)}<div class="pgc-top"><span class="pgnom">${esc(p.nom)}</span><span class="ichip" style="--c:${colorDe(p.inst)}">${p.inst}</span></div><b class="pgc-n">${esc(p.n)}</b>
+          <div class="pgc-dl"><span><small>Estructura</small>${p.units.length} ${p.est.toLowerCase()}</span><span><small>Checklist</small>${totalTpl(tplDe(p))} elementos</span><span><small>Última generación</small>${gs[0] ? 'G' + gs[0].gen : '—'}</span></div>
+          <div class="pgc-ses">${p.ses.map(s => `<span style="--c:${tcol(s.t)}">${s.n} ${tcorto(s.t).toLowerCase()}</span>`).join('')}</div></button>`; }).join('')}</div>`}`;
+  const g = id => document.getElementById(id);
+  g('pgbk').onclick = () => { PG.view = 'home'; render(); };
+  if (g('pgnew2')) g('pgnew2').onclick = () => pgProgramaForm();
+  g('pgcq').oninput = e => { PG.cq = e.target.value; const pos = e.target.selectionStart; render(); const n = document.getElementById('pgcq'); n.focus(); n.setSelectionRange(pos, pos); };
+  g('pgci').onchange = e => { PG.ci = e.target.value; render(); };
+  document.querySelectorAll('#pgmodo button').forEach(b => b.onclick = () => { PG.cmodo = b.dataset.m; render(); });
+  document.querySelectorAll('[data-pv]').forEach(b => { b.onclick = () => programaDetalle(b.dataset.pv); b.onkeydown = e => { if (e.key === 'Enter') programaDetalle(b.dataset.pv); }; });
+}
+const IC_FOLD = '<svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
+function acordeon(sec, st, editable, gid) {
+  const grupos = [['Inicio', sec.filter(s => s.k === 'ini')], ['Carpetas', sec.filter(s => s.k === 'car')], ['Módulos', sec.filter(s => s.k === 'mod')], ['Cierre', sec.filter(s => s.k === 'cie')]].filter(x => x[1].length && x[1].some(s => s.it.length));
+  const cuentaIt = (s, its) => { const ok = its.filter(it => st && st[ckK(s, it)]).length; return [ok, its.length]; };
+  const cuenta = l => l.reduce((a, s) => { const [o, t] = cuentaIt(s, s.it); return [a[0] + o, a[1] + t]; }, [0, 0]);
+  const item = (s, it, nombre) => { const k = ckK(s, it), on = st && st[k]; return `<label class="pgck ${on ? 'on' : ''}">${editable ? `<input type="checkbox" data-ck="${esc(k)}" ${on ? 'checked' : ''}>` : `<i class="pgb"></i>`}<span class="ty">${esc(it[0] || 'Elemento')}</span><span class="nm">${esc(nombre || it[1])}</span></label>`; };
+  const cnt = (o, t) => `<span class="pgacc-c">${st ? `${o}/${t}` : `${t} ${t === 1 ? 'archivo' : 'archivos'}`}</span>`;
+  const abierto = k => PG.abiertas[`${gid}|${k}`];
+  // Contenido de una sección: archivos sueltos y, debajo, cada carpeta con su contenido
+  const cuerpo = (s, carpetasComoBloque) => agrupar(s.it).map(e => {
+    if (e.f == null) return item(s, e.it);
+    const its = e.files.map(x => x.it), [o, t] = cuentaIt(s, its);
+    if (carpetasComoBloque) return `<details class="pgacc sub fold" data-acc="${esc('Carpetas›' + s.s + '›' + e.f)}" ${abierto('Carpetas›' + s.s + '›' + e.f) ? 'open' : ''}><summary><span class="pgfi">${IC_FOLD}</span><b>${esc(e.f)}</b>${cnt(o, t)}${editable ? `<button type="button" class="pgall" data-allf="${esc(s.s + '¦' + e.f)}">Marcar todo</button>` : ''}</summary><div class="pgcks">${e.files.map(x => item(s, x.it, x.n)).join('')}</div></details>`;
+    return `<div class="pgfold"><div class="pgfold-h"><span class="pgfi">${IC_FOLD}</span><b>${esc(e.f)}</b>${cnt(o, t)}</div>${e.files.map(x => item(s, x.it, x.n)).join('')}</div>`;
+  }).join('');
+  return grupos.map(([n, l]) => { const [ok, t] = cuenta(l); return `<details class="pgacc" data-acc="${esc(n)}" ${abierto(n) ? 'open' : ''}><summary><b>${n}</b>${st ? `<span class="pgacc-c">${ok}/${t}</span><span class="pgmini"><i style="width:${t ? ok * 100 / t : 0}%"></i></span>` : `<span class="pgacc-c">${t} ${t === 1 ? 'elemento' : 'elementos'}</span>`}</summary>
+    ${n === 'Módulos' || n === 'Cierre' ? l.map(s => { const [o2, t2] = cuentaIt(s, s.it); return `<details class="pgacc sub" data-acc="${esc(n + '›' + s.s)}" ${abierto(n + '›' + s.s) ? 'open' : ''}><summary><b>${esc(s.s)}</b>${s.t ? `<small>${esc(s.t)}</small>` : ''}${cnt(o2, t2)}${editable ? `<button type="button" class="pgall" data-all="${esc(s.s)}">Marcar todo</button>` : ''}</summary><div class="pgcks">${cuerpo(s, false)}</div></details>`; }).join('')
+      : n === 'Carpetas' ? `<div class="pgcks pgcarps">${l.map(s => cuerpo(s, true)).join('')}</div>`
+      : `<div class="pgcks">${editable ? `<button type="button" class="pgall" data-all="${esc(l.map(s => s.s).join('¦'))}">Marcar todo</button>` : ''}${l.map(s => cuerpo(s, false)).join('')}</div>`}</details>`; }).join('');
+}
+function programaDetalle(id) {
+  const p = CATP.find(x => x.id === id); if (!p) return;
+  const sec = tplDe(p), gs = GENS.filter(g => g.pid === id).sort((a, b) => b.ap.localeCompare(a.ap));
+  const profs = p.mismo ? [nomProf(p.profs[0]) || p.profs[0]] : p.profs.map(x => typeof x === 'string' ? x : nomProf(x));
+  openSheet(`<div class="sh-h"><span class="ichip" style="--c:${colorDe(p.inst)}">${p.inst}</span>${p.inst === 'UVM Carrusel' ? '<span class="chip">Abre por módulo</span>' : ''}${X}</div>
+    <div class="pghero">${portada(p, 'big')}<div class="pghero-a"><b>Portada del programa</b><small>Sube el logo o imagen del programa. Se muestra en el catálogo y en las aperturas.</small>
+      ${pgRO() ? '' : `<div class="pghero-b"><label class="btn sm"><input type="file" accept="image/*" id="pgcovf" hidden>${IMG.cov[p.id] ? 'Cambiar portada' : 'Subir portada'}</label>${IMG.cov[p.id] ? '<button class="btn sm" id="pgcovx">Quitar</button>' : ''}</div>`}</div></div>
+    <h2 class="ptitle">${esc(p.n)}</h2><p class="sub">Nomenclatura <b>${esc(p.nom)}</b> · ${p.units.length} ${p.est.toLowerCase()} · fuente: ${esc(p.src || 'Alta en plataforma')}</p>
+    <div class="dl pgdl4"><div><small>Coordinación académica</small><b>${p.coord && p.coord.si ? esc(nomProf(p.coord)) : 'Sin coordinador'}</b></div><div><small>Profesores</small><b>${p.mismo ? 'Mismo profesor en todo el programa' : `${new Set(profs.filter(Boolean)).size} profesores`}</b></div><div><small>Sesiones sincrónicas por ${p.est === 'Bloques' ? 'bloque' : 'módulo'}</small><b>${p.ses.map(s => `${s.n} ${tcorto(s.t).toLowerCase()}`).join(' · ') || '—'}</b></div><div><small>Checklist de plataforma</small><b>${totalTpl(sec)} ${totalTpl(sec) === 1 ? 'elemento' : 'elementos'}</b></div></div>
+    <h3 class="sh3">Estructura y plantilla académica</h3>
+    <div class="tw"><table class="atab"><thead><tr><th>${p.est === 'Bloques' ? 'Bloque' : p.est === 'Sesiones' ? 'Sesión' : 'Módulo'}</th><th>Nombre</th><th>Profesor</th></tr></thead><tbody>${p.units.map((u, i) => `<tr><td>${esc(u.u)}</td><td>${esc(u.n)}</td><td>${esc((p.mismo ? profs[0] : profs[i]) || '—')}</td></tr>`).join('')}</tbody></table></div>
+    <div class="sh3row"><h3 class="sh3">Contenido en plataforma</h3>${pgRO() ? '' : '<button class="btn sm" id="pgedck"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>Editar checklist</button>'}</div><p class="sub">${p.nuevo && p.tplEd ? 'Contenido capturado al dar de alta el programa.' : p.tplEd ? 'Checklist ajustado manualmente.' : p.tpl ? 'Basado en el programa ideal del estimador.' : 'Plantilla estándar generada con la estructura del programa.'} Cada bloque muestra el nombre del archivo con su tipo; las carpetas aparecen con su contenido.</p><div class="pgchk">${acordeon(sec, null, false, 'cat' + id)}</div>
+    <h3 class="sh3">Generaciones registradas</h3>${gs.length ? `<div class="pgglist">${gs.map(g => `<button class="pgdl-r" data-gd="${g.id}"><span class="h">G${g.gen}${g.mod ? ` · M${g.mod}` : ''}</span><span class="t"><b>Apertura ${fs(g.ap)} ${g.ap.slice(0, 4)}</b><small>${g.ev.filter(e => esSesion(e.t)).length} sesiones · checklist ${pctChk(g)}%</small></span><em>›</em></button>`).join('')}</div>` : '<p class="sub">Aún no tiene aperturas registradas.</p>'}
+    <div class="sh-f"><button class="btn" data-close>Cerrar</button>${pgRO() ? '' : '<button class="btn dark" id="pged">Editar programa</button>'}</div>`, true);
+  if (pgRO()) { document.querySelectorAll('[data-gd]').forEach(b => b.onclick = () => genDetalle(b.dataset.gd)); return; }
+  document.getElementById('pged').onclick = () => pgProgramaForm(p);
+  document.getElementById('pgedck').onclick = () => checklistEditor(p.id);
+  document.getElementById('pgcovf').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { IMG.cov[p.id] = await leerImagen(f); if (guardarIMG()) toast('Portada actualizada'); else delete IMG.cov[p.id]; } catch (er) { toast('No se pudo leer la imagen.'); } programaDetalle(id); render(); };
+  if (document.getElementById('pgcovx')) document.getElementById('pgcovx').onclick = () => { delete IMG.cov[p.id]; guardarIMG(); toast('Portada eliminada'); programaDetalle(id); render(); };
+  document.querySelectorAll('[data-gd]').forEach(b => b.onclick = () => genDetalle(b.dataset.gd));
+  document.querySelectorAll('#sheet .pgacc').forEach(d => d.ontoggle = () => { PG.abiertas[`cat${id}|${d.dataset.acc}`] = d.open; });
+}
+
+// ---------- aperturas ----------
+// Programas corriendo: módulos de programas que abrieron en meses anteriores y se publican en el mes
+const numU = u => (String(u || '').match(/\d+/) || [])[0];
+function corriendo() {
+  const out = [];
+  GENS.forEach(g => { if (g.mod) return;
+    g.ev.forEach(e => { if (e.t !== 'Visualización en plataforma' || !e.f || !e.u || mesDe(e.f) <= g.mes) return;
+      out.push({ g, u: e.u, f: e.f, mes: mesDe(e.f), mn: e.mn || ((progDe(g).units[+numU(e.u) - 1] || {}).n) || '' }); }); });
+  return out;
+}
+const secMod = (g, u) => chkDe(g).filter(s => s.k === 'mod' && numU(s.s) === numU(u));
+const pctMod = (g, u) => { const st = PG.chk[g.id] || {}; let o = 0, t = 0; secMod(g, u).forEach(s => s.it.forEach(it => { if (esGrab(g, it)) return; t++; if (st[ckK(s, it)]) o++; })); return t ? Math.round(o * 100 / t) : 0; };
+const pubDe = r => PG.pub[`${r.g.id}|${r.u}`];
+// Avance de gestión de un módulo corriendo: publicado + grabaciones de sesiones ya realizadas
+const pctRun = r => { const [o, t] = cuentaGrab(r.g, r.u); return Math.round(((pubDe(r) ? 1 : 0) + o) * 100 / (1 + t)); };
+function gruposMes() {
+  const m = {}, k0 = (mes, inst) => { const k = `${mes}|${grupoInst(inst)}`; return m[k] = m[k] || { k, mes, inst: grupoInst(inst), gens: [], run: [] }; };
+  GENS.forEach(g => k0(g.mes, g.inst).gens.push(g));
+  corriendo().forEach(r => k0(r.mes, r.g.inst).run.push(r));
+  return Object.values(m).sort((a, b) => b.mes.localeCompare(a.mes) || a.inst.localeCompare(b.inst));
+}
+const gruposAp = () => gruposMes().filter(x => x.gens.length);
+const barra = (v, c) => `<span class="pgbar"><i style="width:${v}%;${c ? `background:${c}` : ''}"></i></span>`;
+const anillo = (v, s = 64) => `<span class="pgring" style="--v:${v};width:${s}px;height:${s}px"><b>${v}%</b></span>`;
+const logoCaja = (inst0, cls = '') => { const lg = logoDe(inst0); return `<span class="pgap2-lg ${cls}">${lg ? `<img src="${lg}" alt="${esc(marcaDe(inst0))}">` : `<em>${esc(marcaDe(inst0))}</em>`}</span>`; };
+function renderAperturas() {
+  const gr = gruposMes(), mesHoy = HOY.slice(0, 7);
+  const sig = (() => { const d = dOf(mesHoy + '-01'); d.setMonth(d.getMonth() + 1); return iso(d).slice(0, 7); })();
+  // Próximos: este mes y el siguiente; más adelante solo si ya hay aperturas nuevas registradas
+  const prox = gr.filter(x => x.mes >= mesHoy && (x.mes <= sig || x.gens.length)).sort((a, b) => a.mes.localeCompare(b.mes) || b.gens.length - a.gens.length || a.inst.localeCompare(b.inst)), pas = gr.filter(x => x.mes < mesHoy);
+  const tarjeta = x => { const inst0 = x.inst.split(' y ')[0], c = colorDe(inst0);
+    const pc = x.gens.length ? Math.round(x.gens.reduce((n, g) => n + pctChk(g), 0) / x.gens.length) : 0, okN = x.gens.filter(g => PG.ok[g.id]).length;
+    const pubN = x.run.filter(pubDe).length;
+    return `<button class="pgap2" data-ag="${esc(x.k)}" style="--c:${c}">
+      <div class="pgap2-h">${logoCaja(inst0)}<div class="pgap2-t"><small>Aperturas</small><b>${mesNombre(x.mes).replace(/^./, m => m.toUpperCase())}</b><span>${esc(x.inst)}</span></div>
+        <span class="pgap2-n"><b>${x.gens.length + x.run.length}</b>en gestión</span></div>
+      <div class="pgap3">
+        <div class="pgap3-r ${x.gens.length ? '' : 'vac'}"><span class="pgap3-i n">N</span><div><b>Programas nuevos · ${x.gens.length}</b><small>${x.gens.length ? `Checklist ${pc}% · ${okN} de ${x.gens.length} confirmados` : 'Sin aperturas nuevas'}</small>${x.gens.length ? barra(pc) : ''}</div></div>
+        <div class="pgap3-r ${x.run.length ? '' : 'vac'}"><span class="pgap3-i r">C</span><div><b>Programas corriendo · ${x.run.length}</b><small>${x.run.length ? `${pubN} de ${x.run.length} módulos publicados` : 'Sin módulos por publicar'}</small>${x.run.length ? barra(Math.round(pubN * 100 / x.run.length)) : ''}</div></div>
+      </div></button>`; };
+  document.getElementById('main').innerHTML = `
+    <div class="top"><h1>Aperturas</h1><span class="date"><button class="pgback" id="pgbk">‹ Programas</button> · Por mes e institución: programas nuevos y programas corriendo</span>
+      <div class="acts">${pgRO() ? '' : '<button class="btn dark" id="pgape2"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Aperturas del mes</button>'}</div></div>
+    <h3 class="pgsec">Este mes y el siguiente</h3>${prox.length ? `<div class="pgapg2">${prox.map(tarjeta).join('')}</div>` : '<section class="card"><p class="sub">No hay aperturas programadas. Usa "Aperturas del mes" para registrarlas.</p></section>'}
+    <h3 class="pgsec">Meses anteriores</h3><div class="pgapg2">${pas.map(tarjeta).join('')}</div>`;
+  document.getElementById('pgbk').onclick = () => { PG.view = 'home'; render(); };
+  if (document.getElementById('pgape2')) document.getElementById('pgape2').onclick = () => aperturaForm();
+  document.querySelectorAll('[data-ag]').forEach(b => b.onclick = () => { PG.ag = b.dataset.ag; PG.view = 'apeg'; render(); });
+}
+function renderGrupo() {
+  const x = gruposMes().find(y => y.k === PG.ag); if (!x) { PG.view = 'ape'; return renderAperturas(); }
+  const inst0 = x.inst.split(' y ')[0], c0 = colorDe(inst0);
+  const pc = x.gens.length ? Math.round(x.gens.reduce((n, g) => n + pctChk(g), 0) / x.gens.length) : 0, pubN = x.run.filter(pubDe).length;
+  const nuevos = x.gens.slice().sort((a, b) => a.ap.localeCompare(b.ap) || a.nom.localeCompare(b.nom));
+  const run = x.run.slice().sort((a, b) => a.f.localeCompare(b.f) || a.g.nom.localeCompare(b.g.nom));
+  document.getElementById('main').innerHTML = `
+    <div class="top"><h1>Aperturas ${mesNombre(x.mes)}</h1><span class="date"><button class="pgback" id="pgbk">‹ Aperturas</button> · ${esc(x.inst)}</span></div>
+    <section class="card pgsum" style="--c:${c0}">${logoCaja(inst0, 'big')}<div><small>Programas nuevos · checklist de plataforma</small><b>${x.gens.length ? pc + '%' : '—'}</b>${barra(pc, c0)}</div><div><small>Aperturas confirmadas</small><b>${x.gens.filter(g => PG.ok[g.id]).length} de ${x.gens.length}</b></div><div><small>Módulos publicados</small><b>${pubN} de ${x.run.length}</b></div></section>
+    <section class="pgdiv nuevos"><div class="pgdiv-h"><span class="pgap3-i n">N</span><div><h3>Programas nuevos <span>${nuevos.length}</span></h3><p>Abren este mes. Se sube todo el programa a Schoology: los módulos que aún no inician quedan cargados sin publicar. Al terminar, confirma que todo está en plataforma.</p></div></div>
+      ${nuevos.length ? `<div class="pggal">${nuevos.map(g => { const c = pctChk(g), ok = PG.ok[g.id]; return `<button class="pgcard pgg wcov" data-gd="${g.id}" style="--c:${colorDe(g.inst)}">${portada(progDe(g))}<div class="pgc-top"><span class="pgnom">${esc(g.nom)} G${g.gen}${g.mod ? ` · M${g.mod}` : ''}</span><span class="ichip" style="--c:${colorDe(g.inst)}">${g.inst}</span></div>
+        <div class="pgg-b"><div><b class="pgc-n">${esc(g.n)}</b><small>Apertura ${flarga(g.ap)}</small></div>${anillo(c, 58)}</div>
+        <span class="pgst ${ok ? 'ok' : ''}">${ok ? `✓ Todo en plataforma · confirmado ${fs(ok)}` : 'Pendiente confirmar que todo está en plataforma'}</span></button>`; }).join('')}</div>` : '<p class="sub">No hay programas nuevos este mes.</p>'}</section>
+    <section class="pgdiv corr"><div class="pgdiv-h"><span class="pgap3-i r">C</span><div><h3>Programas corriendo <span>${run.length}</span></h3><p>Abrieron en meses anteriores y este mes se publica uno de sus módulos. Programa la publicación en Schoology, confirma que quedó publicado y sube las grabaciones de sus sesiones.</p></div></div>
+      ${run.length ? `<div class="pggal">${run.map(r => { const g = r.g, p = pubDe(r), [go, gt] = cuentaGrab(g, r.u), ses = g.ev.filter(e => e.u === r.u && esSesion(e.t) && e.f >= HOY).sort((a, b) => a.f.localeCompare(b.f))[0]; return `<button class="pgcard pgg wcov" data-gdm="${g.id}¦${r.u}" style="--c:${colorDe(g.inst)}">${portada(progDe(g))}<div class="pgc-top"><span class="pgnom">${esc(g.nom)} G${g.gen} · ${esc(r.u)}</span><span class="ichip" style="--c:${colorDe(g.inst)}">${g.inst}</span></div>
+        <div class="pgg-b"><div><b class="pgc-n">${esc(r.u.replace(/^M/, 'Módulo '))}${r.mn ? ' · ' + esc(r.mn) : ''}</b><small>${esc(g.n)} · abrió el ${fs(g.ap)}</small></div>${anillo(pctRun(r), 58)}</div>
+        <span class="pgst ${p ? 'ok' : r.f <= HOY ? 'bad' : ''}">${p ? `✓ Módulo publicado · ${fs(p)}` : r.f <= HOY ? `Confirmar publicación · era el ${fs(r.f)}` : `Se publica el ${flarga(r.f)}`}</span>
+        <div class="pgmeta"><span>Grabaciones <b>${go}/${gt}</b></span><span>${ses ? `Próxima: ${esc(tcorto(ses.t))}${ses.n ? ' ' + ses.n : ''} · ${fs(ses.f)}` : 'Sin sesiones pendientes'}</span></div></button>`; }).join('')}</div>` : '<p class="sub">No hay módulos por publicar este mes.</p>'}</section>`;
+  document.getElementById('pgbk').onclick = () => { PG.view = 'ape'; render(); };
+  document.querySelectorAll('[data-gd]').forEach(b => b.onclick = () => genDetalle(b.dataset.gd));
+  document.querySelectorAll('[data-gdm]').forEach(b => b.onclick = () => { const [id, u] = b.dataset.gdm.split('¦'); modDetalle(id, u); });
+}
+// Avisos informativos para administradoras y áreas solicitantes (el mismo día)
+function notificar(tipo, t, d, gid, u, extra) {
+  const ahora = new Date(), h = `${String(ahora.getHours()).padStart(2, '0')}:${String(ahora.getMinutes()).padStart(2, '0')}`;
+  PG.feed.unshift({ id: 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), tipo, t, d, gid, u, f: HOY, h, por: S.yo, leido: {}, ...(extra || {}) });
+  guardarPG();
+}
+const grabDeKey = (g, key) => grabsDe(g).find(x => ckK(x.s, x.it) === key);
+function avisoGrab(g, key) { const x = grabDeKey(g, key); if (!x) return;
+  notificar('grab', `Grabación disponible · ${etiquetaGen(g)}`, `${x.e.t}${x.e.n ? ' ' + x.e.n : ''} · ${x.e.u} (${fs(x.e.f)}) ya está en Schoology.`, g.id, x.e.u); }
+function abrirAviso(v) { const [id, u] = v.split('¦'); if (u) modDetalle(id, u); else genDetalle(id); }
+// Gestión de un módulo de un programa corriendo: publicado, calendario y grabaciones
+function modDetalle(id, u) {
+  const g = GENS.find(x => x.id === id); if (!g) return;
+  const r = corriendo().find(x => x.g.id === id && x.u === u) || { g, u, f: (g.ev.find(e => e.u === u && e.t === 'Visualización en plataforma') || {}).f || g.ap, mn: '' };
+  const p = progDe(g), st = PG.chk[g.id] = PG.chk[g.id] || {}, k = `${id}|${u}`, nomU = u.replace(/^M/, p.est === 'Bloques' ? 'Bloque ' : 'Módulo ');
+  const pinta = () => {
+    const pub = PG.pub[k], evs = g.ev.filter(e => e.u === u && e.f).sort((a, b) => a.f.localeCompare(b.f) || (a.h || '').localeCompare(b.h || ''));
+    const gr = grabsDe(g, u), [go, gt] = cuentaGrab(g, u);
+    openSheet(`<div class="sh-h"><span class="ichip" style="--c:${colorDe(g.inst)}">${g.inst}</span><span class="chip">Programa corriendo</span><span class="chip">${esc(etiquetaGen(g))}</span>${X}</div>
+      <h2 class="ptitle">${esc(nomU)}${r.mn ? ' · ' + esc(r.mn) : ''}</h2><p class="sub">${esc(g.n)} · el programa abrió el ${flarga(g.ap)}</p>
+      <div class="pgpub ${pub ? 'ok' : r.f <= HOY ? 'bad' : ''}"><label class="pgpub-c"><input type="checkbox" id="mpub" ${pub ? 'checked' : ''} ${pgRO() ? 'disabled' : ''}><span></span></label>
+        <div><b>${pub ? 'Módulo publicado' : r.f <= HOY ? 'Confirma que el módulo quedó publicado' : 'Módulo por publicar'}</b>
+        <small>${pub ? `Confirmado el ${flarga(pub)}. El contenido ya se cargó con la apertura del programa.` : `El contenido ya se cargó con la apertura del programa. Programa en Schoology la publicación para el ${flarga(r.f)} y marca esta casilla cuando revises que todo esté en orden.`}</small></div></div>
+      <div class="pgov"><div class="pgov-r">${anillo(pctRun(r), 80)}<div><b>Gestión del módulo</b><small>Publicación y grabaciones de las sesiones realizadas</small></div></div>
+        <div class="pgov-b"><div class="pgap-b"><span>Grabaciones subidas <b>${go} de ${gt}</b></span>${barra(gt ? Math.round(go * 100 / gt) : 0, '#2E8B57')}</div><small>Se cuentan las sesiones que ya ocurrieron.</small></div></div>
+      <h3 class="sh3">Calendario del módulo</h3>
+      <div class="pgdl">${evs.map(e => `<div class="pgdl-r ${e.f < HOY ? 'past' : ''}"><span class="h">${DSEM[dOf(e.f).getDay()].slice(0, 3)} ${fs(e.f)}${e.h ? `<small>${e.h} h</small>` : ''}</span><span class="tag" style="--c:${tcol(e.t)}">${esc(e.t === 'Visualización en plataforma' ? 'Publicación' : tcorto(e.t))}${e.n ? ' ' + e.n : ''}</span><span class="t"><b>${esc(e.t)}${e.n ? ' ' + e.n : ''}</b></span></div>`).join('')}</div>
+      <h3 class="sh3">Grabaciones de las sesiones</h3><p class="sub">Marca cada grabación cuando esté en Schoology. Mientras falte alguna de una sesión ya realizada, llega un recordatorio diario.</p>
+      <div class="pgcks pggr">${gr.length ? gr.map(x => { const kk = ckK(x.s, x.it), on = st[kk], fut = x.e.f >= HOY; return `<label class="pgck ${on ? 'on' : ''} ${fut ? 'fut' : ''}"><input type="checkbox" data-ck="${esc(kk)}" ${on ? 'checked' : ''} ${fut || pgRO() ? 'disabled' : ''}><span class="ty">${esc(tcorto(x.e.t))}${x.e.n ? ' ' + x.e.n : ''}</span><span class="nm">Grabación · sesión del ${flarga(x.e.f)}${fut ? ' · aún no ocurre' : ''}</span></label>`; }).join('') : '<p class="sub">Este módulo no tiene sesiones con grabación.</p>'}</div>
+      <div class="sh-f"><button class="btn" id="mprog">Ver programa completo</button><button class="btn dark" data-close>Listo</button></div>`, true);
+    const sh = document.getElementById('sheet');
+    if (pgRO()) { sh.querySelector('#mprog').onclick = () => genDetalle(id); return; }
+    sh.querySelector('#mpub').onchange = e => { if (e.target.checked) { PG.pub[k] = HOY; notificar('ok', `Módulo publicado · ${etiquetaGen(g)} · ${u}`, `${PERS[S.yo].n} confirmó que ${nomU} quedó publicado en Schoology.`, g.id, u); } else delete PG.pub[k]; guardarPG(); toast(e.target.checked ? `${nomU} marcado como publicado` : 'Publicación desmarcada'); pinta(); render(); };
+    sh.querySelectorAll('[data-ck]').forEach(c => c.onchange = () => { if (c.checked) { st[c.dataset.ck] = 1; avisoGrab(g, c.dataset.ck); } else delete st[c.dataset.ck]; guardarPG(); const y = sh.scrollTop; pinta(); document.getElementById('sheet').scrollTop = y; render(); });
+    sh.querySelector('#mprog').onclick = () => genDetalle(id);
+  };
+  pinta();
+}
+function calColumnas(g, p, foco) {
+  const evs = g.ev.filter(e => e.f).sort((x, y) => x.f.localeCompare(y.f) || (x.h || '').localeCompare(y.h || ''));
+  const cols = {}; evs.forEach(e => { const k = e.u || '·'; (cols[k] = cols[k] || []).push(e); });
+  const orden = Object.keys(cols).sort((a, b) => (a === '·' ? -1 : b === '·' ? 1 : 0) || (+numU(a) || 99) - (+numU(b) || 99) || a.localeCompare(b));
+  const pre = p.est === 'Bloques' ? 'Bloque' : p.est === 'Sesiones' ? 'Sesión' : 'Módulo';
+  const actual = orden.filter(k => k !== '·').find(k => { const l = cols[k]; return l[0].f <= HOY && l[l.length - 1].f >= HOY; });
+  return `<div class="pgcols">${orden.map(k => { const l = cols[k], nU = numU(k), un = nU ? p.units[+nU - 1] : null, nombre = k === '·' ? 'Programa' : `${pre} ${nU || k.replace(/^M/, '')}`;
+    const tit = k === '·' ? 'Fechas generales' : (l.find(e => e.mn) || {}).mn || (un && un.n) || '';
+    const estado = l[l.length - 1].f < HOY ? 'fin' : k === actual ? 'cur' : '';
+    return `<div class="pgcol ${estado} ${k === foco ? 'foco' : ''}" ${k === foco ? 'id="pgcolfoco"' : ''}><div class="pgcol-h"><b>${esc(nombre)}</b>${tit ? `<small>${esc(tit)}</small>` : ''}${estado === 'cur' ? '<em>En curso</em>' : estado === 'fin' ? '<em class="ok">Concluido</em>' : k === foco ? '<em>Abre este mes</em>' : ''}${k !== '·' ? `<span class="pgcol-p">Checklist ${pctMod(g, k)}%</span>` : ''}</div>
+      ${l.map(e => `<div class="pgcol-e ${e.f < HOY ? 'past' : ''} ${e.f === HOY ? 'hoy' : ''}" style="--c:${tcol(e.t)}"><span class="tag">${esc(tcorto(e.t))}${e.n ? ' ' + e.n : ''}</span><b>${DSEM[dOf(e.f).getDay()].slice(0, 3)} ${fs(e.f)} ${e.f.slice(2, 4)}</b>${e.h ? `<small>${e.h} h</small>` : ''}</div>`).join('')}</div>`; }).join('')}</div>`;
+}
+function genDetalle(id, foco) {
+  const g = GENS.find(x => x.id === id); if (!g) return;
+  const p = progDe(g), sec = chkDe(g), st = PG.chk[g.id] = PG.chk[g.id] || {};
+  let confirmar = false;
+  const pinta = () => {
+    const c = pctChk(g), a = pctAvance(g), evs = g.ev.filter(e => e.f).sort((x, y) => x.f.localeCompare(y.f) || (x.h || '').localeCompare(y.h || ''));
+    const prox = evs.find(e => e.f >= HOY);
+    openSheet(`<div class="sh-h"><span class="ichip" style="--c:${colorDe(g.inst)}">${g.inst}</span><span class="chip">${esc(etiquetaGen(g))}</span>${X}</div>
+      <h2 class="ptitle">${esc(g.n)}</h2><p class="sub">Generación ${g.gen}${g.mod ? ` · apertura del módulo ${g.mod} (carrusel)` : ''} · apertura ${flarga(g.ap)}</p>
+      ${(() => { const ok = PG.ok[g.id], [po, pt] = cuentaPlat(g), falta = pt - po;
+        return `<div class="pgpub ${ok ? 'ok' : g.ap <= HOY ? 'bad' : ''}"><span class="pgpub-i">${ok ? '✓' : '!'}</span><div><b>${ok ? 'Todo está en plataforma' : 'Confirmación de plataforma pendiente'}</b>
+          <small>${ok ? `Confirmado el ${flarga(ok)}. Los módulos que aún no inician quedan cargados sin publicar; se gestionan en "Programas corriendo" el mes que se publican.` : `Sube todo el programa a Schoology. Los módulos que aún no inician se dejan cargados sin publicar. ${falta ? `Faltan ${falta} elemento(s) del checklist.` : 'El checklist está completo.'}`}</small></div>
+          ${pgRO() ? '' : ok ? '<button class="btn sm" id="gok0">Deshacer</button>' : confirmar && falta ? `<div class="pgpub-b"><span>Faltan ${falta} elemento(s). ¿Confirmar de todos modos?</span><button class="btn sm" id="gokn">Cancelar</button><button class="btn sm dark" id="gok1">Sí, confirmar</button></div>` : '<button class="btn sm dark" id="gok">Todo está en plataforma</button>'}</div>`; })()}
+      <div class="pgov"><div class="pgov-r">${anillo(c, 92)}<div><b>Checklist de plataforma</b><small>${cuentaPlat(g)[0]} de ${cuentaPlat(g)[1]} elementos en Schoology · grabaciones ${cuentaGrab(g)[0]} de ${cuentaGrab(g)[1]}</small></div></div>
+        <div class="pgov-b"><div class="pgap-b"><span>Avance del programa <b>${a}%</b></span>${barra(a, '#2E8B57')}</div><small>${prox ? `Siguiente fecha: ${esc(prox.t)}${prox.n ? ' ' + prox.n : ''}${prox.u ? ' · ' + prox.u : ''} · ${flarga(prox.f)}` : 'El programa ya concluyó sus fechas.'}</small></div></div>
+      <h3 class="sh3">Checklist de plataforma</h3><p class="sub">Marca lo que ya está en Schoology. Las grabaciones se marcan después de cada sesión.</p>
+      <div class="pgchk">${acordeon(sec, st, !pgRO(), g.id)}</div>
+      <h3 class="sh3">Calendario de la generación</h3><p class="sub">Una columna por ${p.est === 'Bloques' ? 'bloque' : 'módulo'}, con sus fechas de visualización y sesiones.</p>
+      ${calColumnas(g, p, foco)}`, true);
+    const sh = document.getElementById('sheet');
+    const okSet = v => { if (v) { PG.ok[g.id] = HOY; notificar('ok', `Todo en orden en plataforma · ${etiquetaGen(g)}`, `${PERS[S.yo].n} confirmó que el programa está completo en Schoology (apertura ${fs(g.ap)}).`, g.id); } else delete PG.ok[g.id]; confirmar = false; guardarPG(); const y = sh.scrollTop; pinta(); document.getElementById('sheet').scrollTop = y; render(); if (v) toast(`${etiquetaGen(g)}: todo está en plataforma`); };
+    const b = id2 => sh.querySelector('#' + id2);
+    if (b('gok')) b('gok').onclick = () => { if (cuentaPlat(g)[1] - cuentaPlat(g)[0]) { confirmar = true; const y = sh.scrollTop; pinta(); document.getElementById('sheet').scrollTop = y; } else okSet(true); };
+    if (b('gok1')) b('gok1').onclick = () => okSet(true);
+    if (b('gokn')) b('gokn').onclick = () => { confirmar = false; const y = sh.scrollTop; pinta(); document.getElementById('sheet').scrollTop = y; };
+    if (b('gok0')) b('gok0').onclick = () => okSet(false);
+    sh.querySelectorAll('[data-ck]').forEach(c => c.onchange = () => { if (c.checked) { st[c.dataset.ck] = 1; avisoGrab(g, c.dataset.ck); } else delete st[c.dataset.ck]; guardarPG(); const y = sh.scrollTop; pinta(); sh.scrollTop = y; render(); });
+    sh.querySelectorAll('[data-allf]').forEach(b => b.onclick = e => { e.preventDefault(); e.stopPropagation(); const [sn, f] = b.dataset.allf.split('¦'); const s = sec.find(x => x.s === sn); if (s) s.it.forEach(it => { if (it[1].startsWith(f + SEPF)) st[ckK(s, it)] = 1; }); guardarPG(); const y = sh.scrollTop; pinta(); sh.scrollTop = y; render(); toast('Carpeta marcada como completa'); });
+    sh.querySelectorAll('[data-all]').forEach(b => b.onclick = e => { e.preventDefault(); e.stopPropagation(); const nombres = b.dataset.all.split('¦'); sec.filter(s => nombres.includes(s.s)).forEach(s => s.it.forEach(it => { st[ckK(s, it)] = 1; })); guardarPG(); const y = sh.scrollTop; pinta(); sh.scrollTop = y; render(); toast('Sección marcada como completa'); });
+    sh.querySelectorAll('.pgacc').forEach(d => d.ontoggle = () => { PG.abiertas[`${g.id}|${d.dataset.acc}`] = d.open; });
+  };
+  pinta();
+  const fc = document.getElementById('pgcolfoco'); if (fc) { const w = fc.parentElement; w.scrollLeft = Math.max(0, fc.offsetLeft - w.offsetLeft - 12); }
+}
+
+// ---------- asistente: Nuevo programa ----------
+function pgProgramaForm(base) {
+  const P = base ? JSON.parse(JSON.stringify(base)) : { id: null, inst: '', n: '', nom: '', est: 'Módulos', units: [], coord: { si: false, n: '', a: '' }, mismo: false, profs: [], ses: [{ t: 'Sesión plenaria', n: 2 }, { t: 'Sesión de seguimiento', n: 2 }], opc: { ...OPC_DEF }, tpl: null };
+  P.profs = (P.profs || []).map(x => typeof x === 'string' ? (() => { const w = x.trim().split(/\s+/); return { n: w[0] || '', a: w.slice(1).join(' ') }; })() : x);
+  P.opc = { ...OPC_DEF, ...(P.opc || {}) };
+  let paso = 1, usarEst = !!P.tpl, cov = (P.id && IMG.cov[P.id]) || null;
+  // Contenido en plataforma: en blanco para programas nuevos; el actual al editar
+  let M = base ? modeloDe(tplDe(base)) : [{ k: 'ini', s: 'Inicio', ent: [] }, { k: 'car', s: 'Carpetas', ent: [] }];
+  const abiertos = { 0: true, 1: true };
+  const sincModelo = () => {
+    const fijo = M.filter(s => s.k === 'ini' || s.k === 'car'), mods = M.filter(s => s.k === 'mod'), cie = M.filter(s => s.k === 'cie');
+    if (!fijo.some(s => s.k === 'ini')) fijo.unshift({ k: 'ini', s: 'Inicio', ent: [] });
+    if (!fijo.some(s => s.k === 'car')) fijo.push({ k: 'car', s: 'Carpetas', ent: [] });
+    const nm = P.units.map((u, i) => { const prev = mods[i] || { ent: [] }; return { k: 'mod', s: u.u, t: u.n, ent: prev.ent }; });
+    M = [...fijo, ...nm, ...cie];
+  };
+  const pintaCov = () => { if (cov) IMG.cov.__w = cov; else delete IMG.cov.__w; };
+  const N = ['Institución', 'Nombre', 'Estructura', 'Plantilla académica', 'Sesiones sincrónicas', 'Contenido en plataforma'];
+  const ajUnits = n => { n = Math.max(1, Math.min(30, +n || 1)); const pre = P.est === 'Bloques' ? 'Bloque' : P.est === 'Sesiones' ? 'Sesión' : 'Módulo'; while (P.units.length < n) P.units.push({ u: '', n: '' }); P.units.length = n; P.units.forEach((u, i) => { u.u = `${pre} ${i + 1}`; }); while (P.profs.length < n) P.profs.push({ n: '', a: '' }); P.profs.length = n; };
+  if (!P.units.length) ajUnits(6);
+  const cuerpo = () => {
+    if (paso === 1) return `<p class="sub">¿De qué institución es el programa?</p><div class="pgopts">${PINSTS.map(i => `<button type="button" class="pgopt ${P.inst === i ? 'on' : ''}" data-inst="${i}" style="--c:${PICOL[i]}"><b>${i}</b><small>${i === 'UVM Carrusel' ? 'En Schoology se abre un curso por módulo' : i.startsWith('UVM') ? 'Universidad del Valle de México' : i === 'IBERO' ? 'IBERO Puebla · Educación Continua' : i === 'IADA' ? 'Instituto IADA' : 'Programa corporativo'}</small></button>`).join('')}</div>
+      ${P.inst === 'UVM Carrusel' ? '<p class="pghint">Este programa se divide por módulos: cada módulo se abre como un curso independiente en Schoology. Al programar aperturas se elige el módulo y la generación.</p>' : ''}`;
+    if (paso === 2) return `<div class="fg"><label class="f full"><span>Nombre del programa</span><input class="in" id="wn" value="${esc(P.n)}" placeholder="Ej. Diplomado en Dirección Comercial y Ventas"></label><label class="f"><span>Nomenclatura</span><input class="in" id="wnom" value="${esc(P.nom)}" placeholder="Ej. DECV" style="text-transform:uppercase"></label></div>
+      <div class="pghero">${portada({ ...P, id: '__w', nom: P.nom || 'NOM', inst: P.inst }, 'big')}<div class="pghero-a"><b>Portada del programa (opcional)</b><small>Sube el logo del programa. Si no la agregas, se muestra la nomenclatura con el color de la institución.</small>
+        <div class="pghero-b"><label class="btn sm"><input type="file" accept="image/*" id="wcov" hidden>${cov ? 'Cambiar portada' : 'Subir portada'}</label>${cov ? '<button type="button" class="btn sm" id="wcovx">Quitar</button>' : ''}</div></div></div>`;
+    if (paso === 3) return `<p class="sub">¿Cómo se divide el programa?</p><div class="seg pgseg">${ESTRUCT.map(e => `<button type="button" data-est="${e}" class="${P.est === e ? 'on' : ''}">${e}</button>`).join('')}</div>
+      <div class="fg"><label class="f"><span>Número de ${P.est.toLowerCase()}</span><input class="in" id="wnum" type="number" min="1" max="30" value="${P.units.length}"></label></div>
+      <div class="pgunits">${P.units.map((u, i) => `<label class="f"><span>${esc(u.u)}</span><input class="in" data-un="${i}" value="${esc(u.n)}" placeholder="Nombre del ${P.est === 'Bloques' ? 'bloque' : P.est === 'Sesiones' ? 'tema de la sesión' : 'módulo'}"></label>`).join('')}</div>`;
+    if (paso === 4) return `<div class="pgq"><span>¿El programa tiene coordinador académico?</span><div class="seg"><button type="button" data-co="1" class="${P.coord.si ? 'on' : ''}">Sí</button><button type="button" data-co="0" class="${P.coord.si ? '' : 'on'}">No</button></div></div>
+      ${P.coord.si ? `<div class="fg"><label class="f"><span>Nombre del coordinador</span><input class="in" id="wcn" value="${esc(P.coord.n)}"></label><label class="f"><span>Apellidos</span><input class="in" id="wca" value="${esc(P.coord.a)}"></label></div>` : ''}
+      <div class="pgq"><span>¿Mismo profesor para todos los ${P.est.toLowerCase()}?</span><div class="seg"><button type="button" data-mi="1" class="${P.mismo ? 'on' : ''}">Sí</button><button type="button" data-mi="0" class="${P.mismo ? '' : 'on'}">No</button></div></div>
+      <div class="pgprofs">${(P.mismo ? [0] : P.units.map((_, i) => i)).map(i => `<div class="pgprof"><span>${P.mismo ? 'Profesor del programa' : esc(P.units[i].u + (P.units[i].n ? ' · ' + P.units[i].n : ''))}</span><input class="in" data-pn="${i}" value="${esc(P.profs[i].n)}" placeholder="Nombre"><input class="in" data-pa="${i}" value="${esc(P.profs[i].a)}" placeholder="Apellidos"></div>`).join('')}</div>`;
+    if (paso === 5) return `<p class="sub">Sesiones en vivo por ${P.est === 'Bloques' ? 'bloque' : P.est === 'Sesiones' ? 'sesión' : 'módulo'}. Puedes agregar otro tipo con el nombre que necesites.</p>
+      <div class="pgses-w">${P.ses.map((s, i) => `<div class="pgses-f"><input class="in" data-st="${i}" list="pgsl" value="${esc(s.t)}" placeholder="Tipo de sesión"><label><span>Número</span><input class="in" type="number" min="0" max="12" data-sn="${i}" value="${s.n}"></label><button type="button" class="btn sm" data-sx="${i}" aria-label="Quitar">Quitar</button></div>`).join('')}</div>
+      <datalist id="pgsl">${SES_TIPOS.map(t => `<option value="${t}">`).join('')}</datalist><button type="button" class="btn sm" id="wsadd"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Agregar tipo de sesión</button>`;
+    sincModelo();
+    const tot = M.reduce((n, s) => n + s.ent.reduce((k, e) => k + (e.a ? 1 : e.fs.length), 0), 0);
+    return `<p class="sub">${base ? 'Ajusta el contenido en plataforma del programa.' : 'El contenido en plataforma empieza en blanco. Agrega en cada bloque las carpetas que necesites y, dentro de cada una, el título del documento y su tipo.'}</p>
+      ${editorHTML(M, abiertos)}
+      <div class="pgtot"><b>${tot}</b> documento(s) capturado(s) · ${M.filter(s => s.k === 'mod').length} ${P.est.toLowerCase()}</div>`;
+  };
+  const leer = () => {
+    const v = id => (document.getElementById(id) || {}).value;
+    if (paso === 2) { P.n = (v('wn') || '').trim(); P.nom = (v('wnom') || '').trim().toUpperCase(); }
+    if (paso === 3) document.querySelectorAll('[data-un]').forEach(i => { P.units[+i.dataset.un].n = i.value.trim(); });
+    if (paso === 4) { if (P.coord.si) { P.coord.n = (v('wcn') || '').trim(); P.coord.a = (v('wca') || '').trim(); } document.querySelectorAll('[data-pn]').forEach(i => { P.profs[+i.dataset.pn].n = i.value.trim(); }); document.querySelectorAll('[data-pa]').forEach(i => { P.profs[+i.dataset.pa].a = i.value.trim(); }); }
+    if (paso === 5) { document.querySelectorAll('[data-st]').forEach(i => { P.ses[+i.dataset.st].t = i.value.trim(); }); document.querySelectorAll('[data-sn]').forEach(i => { P.ses[+i.dataset.sn].n = Math.max(0, +i.value || 0); }); P.ses = P.ses.filter(s => s.t); }
+
+  };
+  const valida = () => {
+    if (paso === 1 && !P.inst) return 'Elige la institución.';
+    if (paso === 2 && (!P.n || !P.nom)) return 'Escribe el nombre del programa y su nomenclatura.';
+    if (paso === 2 && CATP.some(x => x.nom === P.nom && x.inst === P.inst && x.id !== P.id)) return `Ya existe un programa ${P.nom} en ${P.inst}.`;
+    if (paso === 3 && P.units.some(u => !u.n)) return `Escribe el nombre de cada ${P.est === 'Bloques' ? 'bloque' : P.est === 'Sesiones' ? 'sesión' : 'módulo'}.`;
+    if (paso === 4 && P.coord.si && !P.coord.n) return 'Escribe el nombre del coordinador.';
+    if (paso === 6 && faltaCarpeta(M)) return 'Escribe el nombre de cada carpeta.';
+    // Profesores opcionales: pueden quedar por definir al dar de alta el programa.
+    return '';
+  };
+  const pinta = () => { pintaCov();
+    openSheet(`<div class="sh-h"><h2>${base ? 'Editar programa' : 'Nuevo programa'}</h2><span class="sub">Paso ${paso} de 6 · ${N[paso - 1]}</span>${X}</div>
+      <div class="pgstep">${N.map((n, i) => `<span class="${i + 1 === paso ? 'on' : i + 1 < paso ? 'ok' : ''}"><i>${i + 1 < paso ? '✓' : i + 1}</i><em>${n}</em></span>`).join('')}</div>
+      <div class="pgwz">${cuerpo()}</div>
+      <div class="sh-f">${paso > 1 ? '<button class="btn" id="wback">Anterior</button>' : '<button class="btn" data-close>Cancelar</button>'}<button class="btn dark" id="wnext">${paso === 6 ? 'Completado' : 'Siguiente'}</button></div>`, true);
+    const sh = document.getElementById('sheet'), on = (sel, fn) => sh.querySelectorAll(sel).forEach(b => b.onclick = () => { leer(); fn(b); pinta(); });
+    on('[data-inst]', b => { P.inst = b.dataset.inst; });
+    on('[data-est]', b => { P.est = b.dataset.est; ajUnits(P.units.length); });
+    on('[data-co]', b => { P.coord.si = b.dataset.co === '1'; });
+    on('[data-mi]', b => { P.mismo = b.dataset.mi === '1'; });
+    on('[data-sx]', b => { P.ses.splice(+b.dataset.sx, 1); });
+    on('#wsadd', () => { P.ses.push({ t: '', n: 1 }); });
+    on('[data-ue]', b => { usarEst = b.dataset.ue === '1'; });
+    const wc = sh.querySelector('#wcov'); if (wc) wc.onchange = async e => { leer(); const f = e.target.files[0]; if (f) { try { cov = await leerImagen(f); } catch (er) { toast('No se pudo leer la imagen.'); } } pinta(); };
+    on('#wcovx', () => { cov = null; });
+    const wnum = sh.querySelector('#wnum'); if (wnum) wnum.onchange = () => { leer(); ajUnits(wnum.value); pinta(); };
+    if (paso === 6) enlazarEditor(sh, M, abiertos, () => { const y = document.getElementById('sheet').scrollTop; pinta(); document.getElementById('sheet').scrollTop = y; });
+    if (sh.querySelector('#wback')) sh.querySelector('#wback').onclick = () => { leer(); paso--; pinta(); };
+    sh.querySelector('#wnext').onclick = () => {
+      leer(); const e = valida(); if (e) { toast(e); return; }
+      if (paso < 6) { paso++; pinta(); return; }
+      const prof = (P.mismo ? [P.profs[0]] : P.profs).map(x => x);
+      sincModelo(); const { tpl } = aplanarModelo(M);
+      const final = { ...P, id: P.id || 'p' + P.nom.toLowerCase().replace(/[^a-z0-9]/g, '') + '-' + Date.now().toString(36), profs: prof, tpl, tplEd: true, src: P.src || 'Alta en plataforma', nuevo: true };
+      const i = CATP.findIndex(x => x.id === P.id); if (i >= 0) CATP[i] = final; else CATP.push(final);
+      delete IMG.cov.__w; if (cov) IMG.cov[final.id] = cov; else delete IMG.cov[final.id]; guardarIMG();
+      guardarPG(); toast(base ? 'Programa actualizado' : `${final.nom} agregado al catálogo con ${totalTpl(tpl)} documento(s) en su checklist.`);
+      PG.view = 'cat'; PG.cq = ''; render(); programaDetalle(final.id);
+    };
+  };
+  pinta();
+}
+
+// ---------- asistente: Aperturas del mes ----------
+function aperturaForm() {
+  const hoy = HOY.slice(0, 7), meses = Array.from({ length: 8 }, (_, i) => mesDe(sumaMeses(HOY.slice(0, 8) + '01', i)));
+  const W = { mes: meses[1], inst: [], sel: [], carr: {}, norm: {}, q: '' };
+  let paso = 1;
+  const esCarr = id => (CATP.find(p => p.id === id) || {}).inst === 'UVM Carrusel';
+  const pasos = () => ['Mes de apertura', 'Institución', 'Catálogo de programas', ...(W.sel.some(esCarr) ? ['Aperturas carrusel'] : []), ...(W.sel.some(id => !esCarr(id)) ? ['Aperturas normales'] : [])];
+  const ultimaGen = id => GENS.filter(g => g.pid === id).sort((a, b) => b.gen - a.gen || b.ap.localeCompare(a.ap))[0];
+  // Propuesta de fechas a partir del último calendario del programa
+  const propuesta = (id, modN) => {
+    const p = CATP.find(x => x.id === id), ult = ultimaGen(id), first = W.mes + '-01';
+    const ap0 = ult ? ult.ap : first, ap = ult ? (() => { const d = +ult.ap.slice(8); const s = `${W.mes}-${String(Math.min(d, 28)).padStart(2, '0')}`; return d >= 28 ? iso(new Date(+W.mes.slice(0, 4), +W.mes.slice(5), 0)) : s; })() : first;
+    const meses2 = (+W.mes.slice(0, 4) - +ap0.slice(0, 4)) * 12 + (+W.mes.slice(5) - +ap0.slice(5, 7)), dd = pDias(ap0, ap);
+    const evs = ult ? ult.ev.filter(e => e.f && e.t !== 'Apertura del programa' && (!modN || e.u === 'M' + (ult.mod || modN))) : [];
+    const filas = (modN ? [modN] : p.units.map((_, i) => i + 1)).map(n => {
+      const src = evs.filter(e => e.u === 'M' + (modN ? (ult && ult.mod) || n : n));
+      const vis = src.find(e => e.t === 'Visualización en plataforma');
+      const ses = [];
+      p.ses.forEach(s => { for (let j = 1; j <= s.n; j++) { const e = src.find(x => x.t === s.t && (x.n || 1) === j); ses.push({ t: s.t, n: j, f: e ? mismoDiaSemana(e.f, add(e.f, dd)) : '', h: e ? e.h : '' }); } });
+      src.filter(e => esSesion(e.t) && !p.ses.some(s => s.t === e.t)).forEach(e => ses.push({ t: e.t, n: e.n || 1, f: mismoDiaSemana(e.f, add(e.f, dd)), h: e.h }));
+      return { u: 'M' + n, nom: (p.units[n - 1] || {}).n || '', vis: vis ? sumaMeses(vis.f, meses2) : (n === (modN || 1) ? ap : ''), ses };
+    });
+    return { gen: ult ? ult.gen + 1 : 1, ap, filas, ref: ult ? etiquetaGen(ult) : null };
+  };
+  const asegura = () => { W.sel.forEach(id => { if (esCarr(id)) { if (!W.carr[id]) { const u = ultimaGen(id); W.carr[id] = { mod: u && u.mod ? (u.mod % (CATP.find(p => p.id === id).units.length || 6)) + 1 : 1, gen: u ? u.gen : 1, prop: null }; } if (!W.carr[id].prop || W.carr[id].prop.mod !== W.carr[id].mod) W.carr[id].prop = { ...propuesta(id, W.carr[id].mod), mod: W.carr[id].mod }; } else if (!W.norm[id]) W.norm[id] = propuesta(id); }); };
+  const tablaFechas = (id, pr, key) => `<div class="tw"><table class="atab pgft"><thead><tr><th>${pr.filas.length > 1 ? 'Módulo' : 'Módulo'}</th><th>Visualización en plataforma</th><th>Sesiones</th></tr></thead><tbody>${pr.filas.map((f, fi) => `<tr><td><b>${f.u}</b><small>${esc(f.nom)}</small></td><td><input class="in" type="date" data-fv="${key}|${fi}" value="${f.vis}"></td><td><div class="pgsesd">${f.ses.map((s, si) => `<label style="--c:${tcol(s.t)}"><span>${esc(tcorto(s.t))} ${s.n}</span><input class="in" type="date" data-fs="${key}|${fi}|${si}" value="${s.f}"><input class="in hh" type="time" data-fh="${key}|${fi}|${si}" value="${s.h || ''}"></label>`).join('')}</div></td></tr>`).join('')}</tbody></table></div>`;
+  const cuerpo = () => {
+    const ps = pasos(), n = ps[paso - 1];
+    if (n === 'Mes de apertura') return `<p class="sub">¿En qué mes abren los programas?</p><div class="pgopts mes">${meses.map(m => { const c = GENS.filter(g => g.mes === m).length; return `<button type="button" class="pgopt ${W.mes === m ? 'on' : ''}" data-wm="${m}"><b>${mesNombre(m)}</b><small>${c ? `${c} apertura(s) ya registradas` : 'Sin aperturas registradas'}</small></button>`; }).join('')}</div>`;
+    if (n === 'Institución') return `<p class="sub">Elige la institución. UVM B2C y UVM Carrusel se pueden seleccionar juntas.</p><div class="pgopts">${PINSTS.map(i => `<button type="button" class="pgopt ${W.inst.includes(i) ? 'on' : ''}" data-wi="${i}" style="--c:${PICOL[i]}"><b>${i}</b><small>${CATP.filter(p => p.inst === i).length} programas en catálogo</small></button>`).join('')}</div>`;
+    if (n === 'Catálogo de programas') { const q = W.q.toLowerCase(), l = CATP.filter(p => W.inst.includes(p.inst) && (!q || `${p.nom} ${p.n}`.toLowerCase().includes(q))).sort((a, b) => a.inst.localeCompare(b.inst) || a.nom.localeCompare(b.nom));
+      return `<div class="pgcatw"><input class="in" id="wq" placeholder="Buscar programa" value="${esc(W.q)}"><span class="sub">${W.sel.length} seleccionado(s)</span></div>${l.length ? `<div class="pgcl">${l.map(p => { const u = ultimaGen(p.id); return `<label class="pgcl-r ${W.sel.includes(p.id) ? 'on' : ''}"><input type="checkbox" data-wp="${p.id}" ${W.sel.includes(p.id) ? 'checked' : ''}><span class="pgnom">${esc(p.nom)}</span><span class="t"><b>${esc(p.n)}</b><small>${p.inst} · ${p.units.length} ${p.est.toLowerCase()}${u ? ` · última: G${u.gen}${u.mod ? ' M' + u.mod : ''}, ${fs(u.ap)} ${u.ap.slice(0, 4)}` : ''}</small></span></label>`; }).join('')}</div>` : '<p class="sub">No hay programas de esa institución en el catálogo. Agrégalos con "Nuevo programa".</p>'}`; }
+    if (n === 'Aperturas carrusel') return `<p class="sub">Programas carrusel: elige el módulo que abre y la generación. Las fechas se proponen con el último calendario del programa; ajústalas si cambian.</p>${W.sel.filter(esCarr).map(id => { const p = CATP.find(x => x.id === id), c = W.carr[id]; return `<section class="pgwk"><div class="pgwk-h"><span class="pgnom">${esc(p.nom)}</span><b>${esc(p.n)}</b></div>
+      <div class="fg"><label class="f"><span>Número de módulo</span><select class="in" data-cm="${id}">${p.units.map((u, i) => `<option value="${i + 1}" ${c.mod === i + 1 ? 'selected' : ''}>Módulo ${i + 1} · ${esc(u.n)}</option>`).join('')}</select></label><label class="f"><span>Generación</span><input class="in" type="number" min="1" data-cg="${id}" value="${c.gen}"></label><label class="f"><span>Apertura del módulo</span><input class="in" type="date" data-ca="${id}" value="${c.prop.ap}"></label></div>
+      ${tablaFechas(id, c.prop, 'c' + id)}${c.prop.ref ? `<p class="pghint">Fechas propuestas a partir de ${esc(c.prop.ref)}.</p>` : ''}</section>`; }).join('')}`;
+    return `<p class="sub">Captura la generación y las fechas de cada programa. Se proponen con el último calendario registrado, respetando el día de la semana de las sesiones.</p>${W.sel.filter(id => !esCarr(id)).map(id => { const p = CATP.find(x => x.id === id), pr = W.norm[id]; return `<section class="pgwk"><div class="pgwk-h"><span class="pgnom">${esc(p.nom)}</span><b>${esc(p.n)}</b><span class="ichip" style="--c:${colorDe(p.inst)}">${p.inst}</span></div>
+      <div class="fg"><label class="f"><span>Generación</span><input class="in" type="number" min="1" data-ng="${id}" value="${pr.gen}"></label><label class="f"><span>Apertura del programa</span><input class="in" type="date" data-na="${id}" value="${pr.ap}"></label></div>
+      ${tablaFechas(id, pr, 'n' + id)}${pr.ref ? `<p class="pghint">Fechas propuestas a partir de ${esc(pr.ref)}.</p>` : '<p class="pghint">Programa sin calendario previo: captura las fechas.</p>'}</section>`; }).join('')}`;
+  };
+  const prDe = key => key[0] === 'c' ? W.carr[key.slice(1)].prop : W.norm[key.slice(1)];
+  const leer = () => {
+    const sh = document.getElementById('sheet');
+    sh.querySelectorAll('[data-fv]').forEach(i => { const [k, fi] = i.dataset.fv.split('|'); prDe(k).filas[+fi].vis = i.value; });
+    sh.querySelectorAll('[data-fs]').forEach(i => { const [k, fi, si] = i.dataset.fs.split('|'); prDe(k).filas[+fi].ses[+si].f = i.value; });
+    sh.querySelectorAll('[data-fh]').forEach(i => { const [k, fi, si] = i.dataset.fh.split('|'); prDe(k).filas[+fi].ses[+si].h = i.value; });
+    sh.querySelectorAll('[data-ng]').forEach(i => { W.norm[i.dataset.ng].gen = +i.value || 1; });
+    sh.querySelectorAll('[data-na]').forEach(i => { W.norm[i.dataset.na].ap = i.value; });
+    sh.querySelectorAll('[data-cg]').forEach(i => { W.carr[i.dataset.cg].gen = +i.value || 1; });
+    sh.querySelectorAll('[data-ca]').forEach(i => { W.carr[i.dataset.ca].prop.ap = i.value; });
+  };
+  const valida = () => {
+    const n = pasos()[paso - 1];
+    if (n === 'Institución' && !W.inst.length) return 'Elige la institución.';
+    if (n === 'Catálogo de programas' && !W.sel.length) return 'Selecciona al menos un programa.';
+    if (n === 'Aperturas carrusel' && W.sel.filter(esCarr).some(id => !W.carr[id].prop.ap)) return 'Captura la fecha de apertura de cada módulo.';
+    if (n === 'Aperturas normales' && W.sel.filter(id => !esCarr(id)).some(id => !W.norm[id].ap)) return 'Captura la fecha de apertura de cada programa.';
+    return '';
+  };
+  const crear = () => {
+    const nuevas = [];
+    const armar = (id, pr, gen, mod) => { const p = CATP.find(x => x.id === id); const ev = [{ t: 'Apertura del programa', f: pr.ap, h: null, u: mod ? 'M' + mod : null, n: null }];
+      pr.filas.forEach(f => { if (f.vis) ev.push({ t: 'Visualización en plataforma', f: f.vis, h: null, u: f.u, n: null, mn: f.nom }); f.ses.forEach(s => { if (s.f) ev.push({ t: s.t, f: s.f, h: s.h || null, u: f.u, n: s.n, mn: f.nom }); }); });
+      const g = { pid: id, nom: p.nom, gen, mod: mod || null, inst: p.inst, ap: pr.ap, ev, mods: [], id: `${id}-g${gen}${mod ? '-m' + mod : ''}`, n: p.n, mes: mesDe(pr.ap), nueva: true };
+      const i = GENS.findIndex(x => x.id === g.id); if (i >= 0) GENS[i] = g; else GENS.push(g); PG.chk[g.id] = PG.chk[g.id] || {}; nuevas.push(g); };
+    W.sel.forEach(id => { if (esCarr(id)) { const c = W.carr[id]; armar(id, c.prop, c.gen, c.mod); } else armar(id, W.norm[id], W.norm[id].gen); });
+    notificar('ap', `Aperturas de ${mesNombre(W.mes)} registradas`, `${PERS[S.yo].n} dio de alta ${nuevas.length} apertura(s): ${nuevas.map(etiquetaGen).join(', ')}.`, nuevas[0].id, null, { gens: nuevas.map(g => g.id), mes: W.mes });
+    guardarPG(); closeSheet();
+    const k = `${nuevas[0].mes}|${grupoInst(nuevas[0].inst)}`; PG.ag = k; PG.view = 'apeg'; render();
+    correoAperturas(PG.feed[0]);
+  };
+  const pinta = () => {
+    asegura(); const ps = pasos(); if (paso > ps.length) paso = ps.length;
+    openSheet(`<div class="sh-h"><h2>Aperturas del mes</h2><span class="sub">Paso ${paso} de ${ps.length} · ${ps[paso - 1]}${paso > 1 ? ` · ${mesNombre(W.mes)}` : ''}</span>${X}</div>
+      <div class="pgstep">${ps.map((n, i) => `<span class="${i + 1 === paso ? 'on' : i + 1 < paso ? 'ok' : ''}"><i>${i + 1 < paso ? '✓' : i + 1}</i><em>${n}</em></span>`).join('')}</div>
+      <div class="pgwz">${cuerpo()}</div>
+      <div class="sh-f">${paso > 1 ? '<button class="btn" id="aback">Anterior</button>' : '<button class="btn" data-close>Cancelar</button>'}<button class="btn dark" id="anext">${paso === ps.length && paso > 3 ? 'Completado' : 'Siguiente'}</button></div>`, true);
+    const sh = document.getElementById('sheet'), on = (sel, fn) => sh.querySelectorAll(sel).forEach(b => b.onclick = () => { leer(); fn(b); pinta(); });
+    on('[data-wm]', b => { W.mes = b.dataset.wm; W.norm = {}; W.carr = {}; });
+    on('[data-wi]', b => { const i = b.dataset.wi, uvm = ['UVM B2C', 'UVM Carrusel']; if (W.inst.includes(i)) W.inst = W.inst.filter(x => x !== i); else W.inst = uvm.includes(i) && W.inst.every(x => uvm.includes(x)) ? [...W.inst, i] : [i]; W.sel = W.sel.filter(id => W.inst.includes((CATP.find(p => p.id === id) || {}).inst)); });
+    sh.querySelectorAll('[data-wp]').forEach(c => c.onchange = () => { if (c.checked) W.sel.push(c.dataset.wp); else W.sel = W.sel.filter(x => x !== c.dataset.wp); c.closest('.pgcl-r').classList.toggle('on', c.checked); sh.querySelector('.pgcatw .sub').textContent = `${W.sel.length} seleccionado(s)`; });
+    const wq = sh.querySelector('#wq'); if (wq) wq.oninput = () => { W.q = wq.value; const pos = wq.selectionStart; pinta(); const n = document.getElementById('wq'); n.focus(); n.setSelectionRange(pos, pos); };
+    sh.querySelectorAll('[data-cm]').forEach(s => s.onchange = () => { leer(); W.carr[s.dataset.cm].mod = +s.value; pinta(); });
+    sh.querySelectorAll('[data-na],[data-ca]').forEach(i => i.onchange = () => { leer(); toast('Apertura actualizada. Revisa las demás fechas.'); });
+    if (sh.querySelector('#aback')) sh.querySelector('#aback').onclick = () => { leer(); paso--; pinta(); };
+    sh.querySelector('#anext').onclick = () => { leer(); const e = valida(); if (e) { toast(e); return; } if (paso < ps.length || paso <= 3) { paso++; pinta(); return; } crear(); };
+  };
+  pinta();
+}
+
+
+// ---------- editor del checklist de un programa ----------
+const TIPOS_ARCH = ['PDF', 'PDF para subir', 'Word', 'Excel', 'PowerPoint', 'Video', 'Link', 'Banner', 'Imagen', 'Evaluación', 'Evaluación abierta', 'Foro', 'Página', 'Audio'];
+// Componente reutilizable: modelo editable por bloques (archivos sueltos y carpetas)
+const modeloDe = tpl => tpl.map(s => ({ k: s.k, s: s.s, t: s.t, ent: agrupar(s.it).map(e => e.f == null ? { a: [e.it[0], e.it[1]] } : { f: e.f, fs: e.files.map(x => [x.it[0], x.n]) }) }));
+const faltaCarpeta = M => M.some(s => s.ent.some(e => e.f != null && !e.f.trim() && e.fs.some(a => a[1].trim())));
+function aplanarModelo(M) {
+  let vacios = 0;
+  const tpl = M.map(s => ({ k: s.k, s: s.s, ...(s.t ? { t: s.t } : {}), it: s.ent.flatMap(e => {
+    if (e.a) { if (!e.a[1].trim()) { vacios++; return []; } return [[e.a[0], e.a[1].trim().replace(/ › /g, ' - ')]]; }
+    const f = e.f.trim(); if (!f) { vacios += e.fs.length; return []; }
+    return e.fs.filter(a => a[1].trim() || (vacios++, false)).map(a => [a[0], `${f.replace(/ › /g, ' - ')}${SEPF}${a[1].trim()}`]);
+  }) }));
+  return { tpl, vacios };
+}
+function editorHTML(M, abiertos) {
+  const selT = (v, attr) => `<select class="in pge-t" ${attr}>${[...new Set([...TIPOS_ARCH, v])].filter(Boolean).map(t => `<option ${t === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+  const fila = (a, ref, dentro) => `<div class="pge-r ${dentro ? 'dentro' : ''}">${selT(a[0], `data-et="${ref}"`)}<input class="in" data-en="${ref}" value="${esc(a[1])}" placeholder="Título del documento"><span class="pge-mv"><button type="button" data-up="${ref}" aria-label="Subir">↑</button><button type="button" data-dn="${ref}" aria-label="Bajar">↓</button></span><button type="button" class="pge-x" data-del="${ref}" aria-label="Borrar">✕</button></div>`;
+  const cuenta = s => s.ent.reduce((n, e) => n + (e.a ? 1 : e.fs.length), 0);
+  const nombreSec = s => s.k === 'ini' ? 'Bloque Inicio' : s.k === 'car' ? 'Bloque Carpetas' : s.s + (s.t ? ` · ${s.t}` : '');
+  return `<div class="pge">${M.map((s, si) => `<details class="pgacc pge-s" data-si="${si}" ${abiertos[si] ? 'open' : ''}><summary><b>${esc(nombreSec(s))}</b><span class="pgacc-c">${cuenta(s)} archivos · ${s.ent.filter(e => e.f != null).length} carpetas</span></summary>
+    <div class="pge-b">${s.ent.map((e, ei) => e.a ? fila(e.a, `${si}.${ei}`) : `<div class="pge-f"><div class="pge-fh"><span class="pgfi">${IC_FOLD}</span><input class="in" data-fn="${si}.${ei}" value="${esc(e.f)}" placeholder="Nombre de la carpeta"><span class="pge-mv"><button type="button" data-up="${si}.${ei}" aria-label="Subir">↑</button><button type="button" data-dn="${si}.${ei}" aria-label="Bajar">↓</button></span><button type="button" class="pge-x" data-del="${si}.${ei}" aria-label="Borrar carpeta">✕</button></div>
+        ${e.fs.map((a, fi) => fila(a, `${si}.${ei}.${fi}`, true)).join('')}<button type="button" class="pge-add dentro" data-addf="${si}.${ei}">+ Documento en esta carpeta</button></div>`).join('') || '<p class="sub pge-vacio">Bloque vacío. Agrega una carpeta o un documento.</p>'}
+      <div class="pge-acts"><button type="button" class="btn sm" data-addc="${si}">+ Agregar carpeta</button><button type="button" class="btn sm" data-addf="${si}">+ Agregar documento suelto</button></div></div></details>`).join('')}</div>`;
+}
+function enlazarEditor(sh, M, abiertos, repinta) {
+  const ref = r => r.split('.').map(Number);
+  const lista = r => { const [si, ei, fi] = ref(r); return fi == null ? [M[si].ent, ei] : [M[si].ent[ei].fs, fi]; };
+  const arr = r => { const [si, ei, fi] = ref(r); return fi == null ? M[si].ent[ei].a : M[si].ent[ei].fs[fi]; };
+  sh.querySelectorAll('[data-et]').forEach(x => x.onchange = () => { arr(x.dataset.et)[0] = x.value; });
+  sh.querySelectorAll('[data-en]').forEach(x => x.oninput = () => { arr(x.dataset.en)[1] = x.value; });
+  sh.querySelectorAll('[data-fn]').forEach(x => x.oninput = () => { const [si, ei] = ref(x.dataset.fn); M[si].ent[ei].f = x.value; });
+  sh.querySelectorAll('.pge-s').forEach(d => d.ontoggle = () => { abiertos[d.dataset.si] = d.open; });
+  const foco = sel => setTimeout(() => { const l = document.querySelectorAll(sel); if (l.length) l[l.length - 1].focus(); }, 80);
+  const act = (sel, fn) => sh.querySelectorAll(sel).forEach(b => b.onclick = e => { e.preventDefault(); fn(b); repinta(); });
+  act('[data-del]', b => { const [l, i] = lista(b.dataset.del); l.splice(i, 1); });
+  act('[data-up]', b => { const [l, i] = lista(b.dataset.up); if (i > 0) [l[i - 1], l[i]] = [l[i], l[i - 1]]; });
+  act('[data-dn]', b => { const [l, i] = lista(b.dataset.dn); if (i < l.length - 1) [l[i + 1], l[i]] = [l[i], l[i + 1]]; });
+  act('[data-addf]', b => { const [si, ei] = ref(b.dataset.addf); abiertos[si] = true;
+    if (ei == null) { M[si].ent.push({ a: ['PDF', ''] }); foco(`#sheet [data-si="${si}"] .pge-b > .pge-r [data-en]`); }
+    else { M[si].ent[ei].fs.push(['PDF', '']); foco(`#sheet [data-en^="${si}.${ei}."]`); } });
+  act('[data-addc]', b => { const si = +b.dataset.addc; abiertos[si] = true; M[si].ent.push({ f: '', fs: [['PDF', '']] }); foco(`#sheet [data-si="${si}"] [data-fn]`); });
+}
+function checklistEditor(id) {
+  const p = CATP.find(x => x.id === id); if (!p) return;
+  const M = modeloDe(tplDe(p)), abiertos = { 0: true };
+  const pinta = () => {
+    const sh0 = document.getElementById('sheet'), y = sh0 ? sh0.scrollTop : 0;
+    openSheet(`<div class="sh-h"><h2>Editar checklist</h2><span class="sub">${esc(p.nom)} · ${esc(p.n)}</span>${X}</div>
+      <p class="pghint">Cada bloque lista el título del documento con su tipo. Las carpetas se muestran como bloque con su contenido. Puedes borrar, modificar, reordenar o agregar documentos y carpetas.</p>
+      ${editorHTML(M, abiertos)}
+      <div class="sh-f"><button class="btn" id="pgeback">Cancelar</button><button class="btn dark" id="pgesave">Guardar checklist</button></div>`, true);
+    const sh = document.getElementById('sheet'); sh.scrollTop = y;
+    enlazarEditor(sh, M, abiertos, pinta);
+    sh.querySelector('#pgeback').onclick = () => programaDetalle(id);
+    sh.querySelector('#pgesave').onclick = () => {
+      if (faltaCarpeta(M)) { toast('Escribe el nombre de cada carpeta.'); return; }
+      const { tpl, vacios } = aplanarModelo(M);
+      p.tpl = tpl; p.tplEd = true; guardarPG();
+      toast(`Checklist guardado · ${totalTpl(tpl)} elementos${vacios ? ` (${vacios} sin título o sin carpeta se omitieron)` : ''}`);
+      programaDetalle(id); render();
+    };
+  };
+  pinta();
+}
+
+// ---------- Inicio de Coordinación de Schoology: resumen de aperturas, avisos y calendario de sesiones ----------
+function resumenAperturas() {
+  const mes = HOY.slice(0, 7), nuevos = GENS.filter(g => g.mes === mes), run = corriendo().filter(r => r.mes === mes);
+  const pc = nuevos.length ? Math.round(nuevos.reduce((n, g) => n + pctChk(g), 0) / nuevos.length) : 0, okN = nuevos.filter(g => PG.ok[g.id]).length, pubN = run.filter(pubDe).length;
+  const pend = [...nuevos.filter(g => !PG.ok[g.id]).map(g => ({ f: g.ap, t: `${etiquetaGen(g)}`, d: `Apertura · checklist ${pctChk(g)}%`, k: 'n', v: g.id, inst: g.inst })),
+    ...run.filter(r => !pubDe(r)).map(r => ({ f: r.f, t: `${etiquetaGen(r.g)} · ${r.u}`, d: 'Publicación del módulo', k: 'r', v: `${r.g.id}¦${r.u}`, inst: r.g.inst }))].sort((a, b) => a.f.localeCompare(b.f));
+  return `<section class="card pgres"><div class="ch"><h3>Aperturas de ${MES[+mes.slice(5) - 1]}</h3><button class="btn sm r" id="pgresgo">Ir a Aperturas</button></div>
+    <div class="pgres-k"><div class="pgres-c n"><span class="pgap3-i n">N</span><div><small>Programas nuevos</small><b>${nuevos.length}</b><em>${okN} de ${nuevos.length} confirmados · checklist ${pc}%</em>${barra(pc)}</div></div>
+      <div class="pgres-c r"><span class="pgap3-i r">C</span><div><small>Programas corriendo</small><b>${run.length}</b><em>${pubN} de ${run.length} módulos publicados</em>${barra(run.length ? Math.round(pubN * 100 / run.length) : 0)}</div></div></div>
+    <h4 class="pgres-t">Pendientes del mes <span>${pend.length}</span></h4>
+    ${pend.length ? `<div class="pgres-l">${pend.slice(0, 7).map(x => `<button class="pgres-r ${x.f < HOY ? 'tarde' : x.f === HOY ? 'hoy' : ''}" data-res="${x.k}¦${x.v}" style="--c:${colorDe(x.inst)}"><span class="f"><b>${+x.f.slice(8)}</b><small>${MES[+x.f.slice(5, 7) - 1].slice(0, 3)}</small></span><span class="t"><b>${esc(x.t)}</b><small>${x.d}${x.f < HOY ? ' · vencido' : x.f === HOY ? ' · hoy' : ''}</small></span><span class="pgap3-i ${x.k}">${x.k === 'n' ? 'N' : 'C'}</span></button>`).join('')}${pend.length > 7 ? `<p class="sub">y ${pend.length - 7} más en Aperturas</p>` : ''}</div>` : '<p class="sub">Todo confirmado y publicado este mes.</p>'}</section>`;
+}
+function calSesiones() {
+  const ws = add(lunes(HOY), (PG.sw || 0) * 7), dias = Array.from({ length: 7 }, (_, i) => add(ws, i));
+  const evs = eventos().filter(e => esSesion(e.t) && e.f >= dias[0] && e.f <= dias[6]);
+  const horas = [...new Set(evs.map(e => e.h || '—'))].sort((a, b) => a === '—' ? 1 : b === '—' ? -1 : a.localeCompare(b));
+  const tipos = [...new Set(evs.map(e => e.t))];
+  const chip = e => `<button class="pgsc-e" style="--c:${tcolL(e.t)}" data-sc="${e.g.id}¦${e.u || ''}" title="${esc(e.g.n)}"><b>${esc(e.g.nom)} G${e.g.gen}</b><span>${esc(tcorto(e.t))}${e.n ? ' ' + e.n : ''} · ${esc(e.u || '')}</span></button>`;
+  const grid = `<div class="pgsc-g" style="--n:${horas.length}"><span class="pgsc-c"></span>${dias.map(f => `<span class="pgsc-d ${f === HOY ? 'hoy' : ''}"><small>${DSEM[dOf(f).getDay()].slice(0, 3)}</small><b>${+f.slice(8)}</b><em>${evs.filter(e => e.f === f).length || ''}</em></span>`).join('')}
+    ${horas.map(h => `<span class="pgsc-h">${h === '—' ? 'Sin hora' : h}</span>${dias.map(f => `<div class="pgsc-cell ${f === HOY ? 'hoy' : ''}">${evs.filter(e => e.f === f && (e.h || '—') === h).map(chip).join('')}</div>`).join('')}`).join('')}</div>`;
+  const lista = dias.filter(f => evs.some(e => e.f === f)).map(f => `<div class="pgsc-ld ${f === HOY ? 'hoy' : ''}"><div class="pgsc-lf"><b>${+f.slice(8)}</b><small>${DSEM[dOf(f).getDay()].slice(0, 3)}</small></div><div class="pgsc-ll">${evs.filter(e => e.f === f).sort((a, b) => (a.h || '99').localeCompare(b.h || '99')).map(e => `<div class="pgsc-li"><span class="h">${e.h || '—'}</span>${chip(e)}</div>`).join('')}</div></div>`).join('');
+  return `<section class="card pgsescal"><div class="ch"><h3>Calendario de sesiones</h3><span class="sub">${fs(dias[0])} – ${fs(dias[6])} · ${evs.length} sesiones de ${new Set(evs.map(e => e.g.id)).size} generaciones</span>
+      <div class="r pgcal-nav"><button class="ibtn" id="pgswp" aria-label="Semana anterior">‹</button>${PG.sw ? '<button class="btn sm" id="pgswt">Esta semana</button>' : ''}<button class="ibtn" id="pgswn" aria-label="Semana siguiente">›</button></div></div>
+    <div class="pgsc-ley">${tipos.map(t => `<span style="--c:${tcolL(t)}"><i></i>${esc(tcorto(t))}</span>`).join('')}</div>
+    ${evs.length ? `<div class="pgsc-w">${grid}</div><div class="pgsc-lista">${lista}</div>` : '<p class="sub">Sin sesiones esta semana.</p>'}</section>`;
+}
+const _renderInicio0 = renderInicio;
+renderInicio = function () {
+  _renderInicio0();
+  if (!esCoordSch(S.yo)) return;
+  const band = document.querySelector('#main > .band'); if (!band) return;
+  band.insertAdjacentHTML('afterend', `<div class="pgini">${resumenAperturas()}${avisosCard(avisosHoy(), true)}</div>`);
+  const sem = document.querySelector('#main .week'); const secSem = sem && sem.closest('section');
+  (secSem || document.querySelector('#main > .pgini')).insertAdjacentHTML('afterend', calSesiones());
+  const ir = (fn) => { cargarProgramas(); fn(); };
+  document.getElementById('pgresgo').onclick = () => { S.view = 'prog'; PG.view = 'ape'; render(); };
+  document.querySelectorAll('[data-res]').forEach(b => b.onclick = () => { const [k, v] = b.dataset.res.split(/¦(.*)/s); ir(() => k === 'n' ? genDetalle(v) : abrirAviso(v)); });
+  document.querySelectorAll('.pgav [data-avg]').forEach(b => b.onclick = () => abrirAviso(b.dataset.avg));
+  document.querySelectorAll('.pgav [data-avt]').forEach(d => d.ontoggle = () => { PG.abiertas['av' + d.dataset.avt] = d.open; });
+  document.querySelectorAll('[data-sc]').forEach(b => b.onclick = () => { const [id, u] = b.dataset.sc.split('¦'); const g = GENS.find(x => x.id === id); if (u && g && corriendo().some(r => r.g.id === id && r.u === u)) modDetalle(id, u); else genDetalle(id); });
+  const nav = (id, fn) => { const b = document.getElementById(id); if (b) b.onclick = () => { fn(); render(); }; };
+  nav('pgswp', () => { PG.sw = (PG.sw || 0) - 1; }); nav('pgswn', () => { PG.sw = (PG.sw || 0) + 1; }); nav('pgswt', () => { PG.sw = 0; });
+};
+
+// ---------- Ajustes: pestaña Programas (Coordinación de Schoology y logos) ----------
+const _renderAjustes0 = renderAjustes;
+renderAjustes = function () {
+  const quiere = FA.tab === 'prog';
+  if (quiere) FA.tab = 'perfil';
+  _renderAjustes0();
+  const tabs = document.getElementById('atabs'); if (!tabs || !PERS[S.yo].maestra) { if (quiere) FA.tab = 'perfil'; return; }
+  tabs.insertAdjacentHTML('beforeend', '<button data-at="prog">Programas</button>');
+  tabs.querySelector('[data-at="prog"]').onclick = () => { FA.tab = 'prog'; render(); };
+  if (!quiere) return;
+  FA.tab = 'prog'; cargarProgramas();
+  tabs.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.at === 'prog'));
+  while (tabs.nextElementSibling) tabs.nextElementSibling.remove();
+  const C = PERS[PG.coord] || {};
+  tabs.insertAdjacentHTML('afterend', `
+    <section class="card"><div class="ch"><h3>Coordinación de Schoology</h3><span class="sub r">Recibe los avisos de plataforma y grabaciones</span></div>
+      <div class="fg"><label class="f"><span>Usuario Gestión designado</span><select class="in" id="ajcoord">${Object.entries(PERS).filter(([, p]) => p.gestion && !p.off).map(([k, p]) => `<option value="${k}" ${PG.coord === k ? 'selected' : ''}>${esc(p.n)} · ${esc(p.rol)}</option>`).join('') || '<option>Sin usuarios tipo Gestión</option>'}</select></label>
+        <div class="f"><span>Dónde los ve</span><div class="ro">Página de Inicio, notificación en la app y correo</div></div></div>
+      <table class="ntab" style="margin-top:12px"><thead><tr><th>Aviso</th><th>Cuándo</th></tr></thead><tbody>
+        <tr><td>Verificar que todo esté en orden</td><td>7 días antes de cada apertura</td></tr>
+        <tr><td>Revisar Schoology</td><td>1 día antes de la apertura</td></tr>
+        <tr><td><b style="color:var(--bad)">Recuerda llenar tus checklist de plataforma</b></td><td>1 día antes, si el checklist no está completo</td></tr>
+        <tr><td>Sesiones del día (programa, generación, tipo y número)</td><td>El día de las sesiones</td></tr>
+        <tr><td>Pedir a la coordinación las grabaciones</td><td>1 día después de cada sesión</td></tr>
+        <tr><td>Subir grabaciones pendientes</td><td>Diario, hasta marcarlas en el checklist</td></tr></tbody></table>
+      <p class="sub" style="margin-top:10px">${esc(C.n || '')} también tiene acceso a la página Programas para llenar los checklist.</p></section>
+    <section class="card"><div class="ch"><h3>Logos de instituciones</h3><span class="sub r">Se usan en las tarjetas de Aperturas y en los programas sin portada</span></div>
+      <div class="pglogos">${MARCAS.map(m => `<div class="pglogo" style="--c:${m.c}"><div class="pglogo-v">${IMG.logo[m.k] ? `<img src="${IMG.logo[m.k]}" alt="Logo ${m.n}">` : `<em>${m.n}</em>`}</div>
+        <div class="pglogo-t"><b>${m.n}</b><small>${m.d}</small><span class="pglogo-c"><i></i>Color de etiquetas ${m.c}</span>
+          <div class="pghero-b"><label class="btn sm"><input type="file" accept="image/*" data-lg="${m.k}" hidden>${IMG.logo[m.k] ? 'Cambiar logo' : 'Subir logo'}</label>${IMG.logo[m.k] ? `<button class="btn sm" data-lgx="${m.k}">Quitar</button>` : ''}</div></div></div>`).join('')}</div>
+      <p class="sub" style="margin-top:10px">Usa PNG con fondo transparente para que el logo se vea limpio sobre el color de la institución.</p></section>`);
+  document.getElementById('ajcoord').onchange = e => { PG.coord = e.target.value; guardarPG(); toast(`${PERS[PG.coord].n} recibirá los avisos de Coordinación de Schoology`); render(); };
+  document.querySelectorAll('[data-lg]').forEach(x => x.onchange = async e => { const f = e.target.files[0]; if (!f) return; try { IMG.logo[x.dataset.lg] = await leerImagen(f, 360); if (guardarIMG()) toast(`Logo de ${x.dataset.lg} actualizado`); else delete IMG.logo[x.dataset.lg]; } catch (er) { toast('No se pudo leer la imagen.'); } render(); });
+  document.querySelectorAll('[data-lgx]').forEach(b => b.onclick = () => { delete IMG.logo[b.dataset.lgx]; guardarIMG(); toast('Logo eliminado'); render(); });
+};
+
+// ---------- correo informativo: aperturas registradas ----------
+function correoAperturas(n) {
+  const gens = (n.gens || []).map(id => GENS.find(g => g.id === id)).filter(Boolean);
+  const dest = Object.values(PERS).filter(p => (p.admin || (p.ext && p.tipo === 'Académico')) && !p.off).map(p => p.n);
+  openSheet(`<div class="sh-h"><h2>Correo informativo enviado</h2><span class="sub">${n.h} · ${flarga(n.f)}</span>${X}</div>
+    <div class="pgmail"><div class="pgmail-h"><div><small>De</small><b>Innovación &amp; Disrupción · notificaciones</b></div><div><small>Para</small><b>${esc(dest.join(', '))}</b></div><div><small>Asunto</small><b>Aperturas de ${mesNombre(n.mes)} registradas en plataforma</b></div></div>
+      <div class="pgmail-b"><p>Hola:</p><p><b>${esc((PERS[n.por] || {}).n || 'Gestión')}</b> registró las aperturas de <b>${mesNombre(n.mes)}</b>. Este es el desglose de lo que se dio de alta:</p>
+        <table class="pgmail-t"><thead><tr><th>Programa</th><th>Generación</th><th>Institución</th><th>Apertura</th><th>Módulos</th><th>Sesiones</th></tr></thead><tbody>${gens.map(g => `<tr><td><b>${esc(g.nom)}</b><small>${esc(g.n)}</small></td><td>G${g.gen}${g.mod ? ` · M${g.mod}` : ''}</td><td>${esc(g.inst)}</td><td>${fs(g.ap)}</td><td>${new Set(g.ev.filter(e => e.u).map(e => e.u)).size}</td><td>${g.ev.filter(e => esSesion(e.t)).length}</td></tr>`).join('')}</tbody></table>
+        <p>El calendario de cada generación ya está en el calendario general. Recibirás otro aviso cuando se confirme que todo está en orden en Schoology y cada vez que se suba una grabación.</p>
+        <p class="pgmail-f">Correo informativo, no requiere respuesta.</p></div></div>
+    <div class="sh-f"><button class="btn dark" data-close>Entendido</button></div>`, true);
+}
+
+/* =====================================================================
+   TIPOS DE USUARIO: Gestión (Schoology) y Área solicitante
+   Solicitudes al área de Innovación & Disrupción y avisos de plataforma
+   ===================================================================== */
+const esGes = k => !!(PERS[k] && PERS[k].gestion);
+const esAcad = k => !!(PERS[k] && PERS[k].ext && PERS[k].tipo === 'Académico');
+
+// ---------- solicitudes al área ----------
+const SOL = [];
+const SOLST = { 'Recibida': '#3C74D6', 'En análisis': '#D99A12', 'Información solicitada': '#E86A17', 'Aceptada': '#2E9E62', 'No procede': '#8FA192' };
+const solChip = st => `<span class="ichip" style="--c:${SOLST[st] || '#8FA192'}">${st}</span>`;
+function solicitudForm() {
+  const yo = PERS[S.yo], areaDef = yo.area || (yo.gestion ? 'Académico' : AREAS[0]);
+  openSheet(`<div class="sh-h"><h2>Solicitud al área de Innovación &amp; Disrupción</h2>${X}</div>
+    <p class="sub">Cuéntanos qué necesitas. La solicitud llega a Fernanda y a Ximena; te avisaremos cuando la revisen.</p>
+    <div class="fg"><label class="f full"><span>¿Qué necesitas?</span><input class="in" id="sot" placeholder="Ej. Curso de inducción a Schoology para profesores"></label>
+      <label class="f"><span>Tipo de proyecto</span><select class="in" id="sotp">${TIPOS.map(x => `<option>${x}</option>`).join('')}</select></label>
+      <label class="f"><span>Institución</span><select class="in" id="soi">${INSTS.map(x => `<option>${x}</option>`).join('')}</select></label>
+      <label class="f"><span>Área solicitante</span><select class="in" id="soa">${AREAS.map(x => `<option ${x === areaDef ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+      <label class="f"><span>Fecha deseada</span><input class="in" type="date" id="sof" value="${add(HOY, 21)}" min="${HOY}"></label>
+      <label class="f full"><span>Objetivo o necesidad</span><textarea class="in" id="soo" rows="3" placeholder="Qué problema resuelve y para quién"></textarea></label>
+      <label class="f full"><span>Entregables esperados</span><textarea class="in" id="soe" rows="2" placeholder="Qué esperas recibir al final"></textarea></label>
+      <div class="f"><span>Prioridad</span><div class="opts" id="sop">${['Alta', 'Media', 'Baja'].map(x => `<button type="button" class="opt ${x === 'Media' ? 'on' : ''}" data-x="${x}">${x}</button>`).join('')}</div></div>
+      <label class="f"><span>Material de apoyo (opcional)</span><input class="in" id="sol" placeholder="Enlace a Drive o documento"></label></div>
+    <div class="sh-f"><button class="btn" data-close>Cancelar</button><button class="btn dark" id="sook">Enviar solicitud</button></div>`);
+  document.querySelectorAll('#sop .opt').forEach(b => b.onclick = () => document.querySelectorAll('#sop .opt').forEach(x => x.classList.toggle('on', x === b)));
+  document.getElementById('sook').onclick = () => {
+    const v = id => document.getElementById(id).value.trim();
+    if (!v('sot') || !v('soo')) { toast('Escribe qué necesitas y el objetivo.'); return; }
+    SOL.unshift({ id: 's' + Date.now().toString(36), t: v('sot'), tipo: v('sotp'), inst: v('soi'), area: v('soa'), obj: v('soo'), ent: v('soe'), fdes: v('sof'), pri: (document.querySelector('#sop .on') || {}).dataset?.x || 'Media', link: v('sol'), por: S.yo, f: HOY, st: 'Recibida', hist: [{ f: HOY, st: 'Recibida', por: S.yo }] });
+    const s0 = SOL[0]; guardar(() => q(SB.from('solicitudes').insert({ id: s0.id, titulo: s0.t, tipo: s0.tipo, institucion: s0.inst, area: s0.area, objetivo: s0.obj, entregables: s0.ent, fecha_deseada: s0.fdes, prioridad: s0.pri, link: s0.link, por: S.yo, fecha: HOY, estado: s0.st, hist: s0.hist })), 'Solicitud enviada. Fernanda y Ximena recibieron el aviso.'); closeSheet(); render();
+  };
+}
+function solDetalle(id) {
+  const s = SOL.find(x => x.id === id); if (!s) return; const adm = PERS[S.yo].admin;
+  openSheet(`<div class="sh-h">${solChip(s.st)}<span class="chip">${esc(s.tipo)}</span><span class="chip">${esc(s.inst)}</span>${X}</div>
+    <h2 class="ptitle">${esc(s.t)}</h2><p class="sub">Solicitada por ${esc(PERS[s.por].n)} · ${esc(s.area)} · ${flarga(s.f)}</p>
+    <div class="dl"><div><small>Fecha deseada</small><b>${fs(s.fdes)}</b></div><div><small>Prioridad</small><b>${esc(s.pri)}</b></div><div><small>Área</small><b>${esc(s.area)}</b></div>${s.link ? `<div><small>Material de apoyo</small><b>${esc(s.link)}</b></div>` : ''}</div>
+    <h3 class="sh3">Objetivo o necesidad</h3><p class="iobj">${esc(s.obj)}</p>
+    ${s.ent ? `<h3 class="sh3">Entregables esperados</h3><p class="iobj">${esc(s.ent)}</p>` : ''}
+    <h3 class="sh3">Seguimiento</h3><div class="soltl">${s.hist.map(h => `<div class="solti"><span style="background:${SOLST[h.st] || '#8FA192'}"></span><div><b>${h.st}</b><small>${esc(PERS[h.por].n)} · ${fs(h.f)}${h.com ? ` · ${esc(h.com)}` : ''}</small></div></div>`).join('')}</div>
+    ${adm && !['Aceptada', 'No procede'].includes(s.st) ? `<div class="fg" style="margin-top:12px"><label class="f full"><span>Comentario para quien solicita</span><textarea class="in" id="soc" rows="2" placeholder="Opcional al aceptar; necesario si pides información o no procede"></textarea></label></div>
+    <div class="sh-f"><button class="btn" id="sono">No procede</button><button class="btn" id="soinf">Pedir información</button>${s.st === 'Recibida' ? '<button class="btn" id="soan">En análisis</button>' : ''}<button class="btn dark" id="soac">Aceptar y crear proyecto</button></div>`
+      : '<div class="sh-f"><button class="btn dark" data-close>Cerrar</button></div>'}`, true);
+  const paso = (st, req) => { const com = (document.getElementById('soc') || {}).value?.trim() || ''; if (req && !com) { toast('Escribe un comentario para quien solicita.'); return false; } s.st = st; s.hist.push({ f: HOY, st, por: S.yo, com }); guardar(() => q(SB.from('solicitudes').update({ estado: s.st, hist: s.hist }).eq('id', s.id))); return true; };
+  const b = x => document.getElementById(x);
+  if (b('soan')) b('soan').onclick = () => { if (paso('En análisis')) { toast(`${PERS[s.por].n} verá que su solicitud está en análisis.`); solDetalle(id); render(); } };
+  if (b('soinf')) b('soinf').onclick = () => { if (paso('Información solicitada', true)) { toast(`Se pidió información a ${PERS[s.por].n}.`); solDetalle(id); render(); } };
+  if (b('sono')) b('sono').onclick = () => { if (paso('No procede', true)) { toast('Solicitud cerrada.'); closeSheet(); render(); } };
+  if (b('soac')) b('soac').onclick = () => { if (!paso('Aceptada')) return; render(); proyectoForm();
+    const set = (k, val) => { const el = document.getElementById(k); if (el) el.value = val; };
+    set('fn', s.t); set('ft', s.tipo); set('fi', s.inst); set('fa', s.area); set('fs', s.f); set('fc', s.fdes);
+    toast('Solicitud aceptada. Revisa los datos y crea el proyecto.'); };
+}
+const solCard = () => { const mias = SOL.filter(s => s.por === S.yo);
+  return `<section class="card solc"><div class="solc-h"><span class="solc-i"><svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2-6z"/></svg></span><div><h3>Solicitud al área de Innovación &amp; Disrupción</h3><p>Pide un proyecto, recurso o mejora. Te avisamos cuando lo revisemos.</p></div><button class="btn dark" id="solnew"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Nueva solicitud</button></div>
+    ${mias.length ? `<div class="soll">${mias.slice(0, 4).map(s => `<button class="solr" data-sol="${s.id}"><span class="t"><b>${esc(s.t)}</b><small>Enviada el ${fs(s.f)} · fecha deseada ${fs(s.fdes)}</small></span>${solChip(s.st)}</button>`).join('')}</div>` : ''}</section>`; };
+const bindSol = () => { const n = document.getElementById('solnew'); if (n) n.onclick = solicitudForm; document.querySelectorAll('[data-sol]').forEach(b => b.onclick = () => solDetalle(b.dataset.sol)); };
+
+// ---------- Inicio del área solicitante ----------
+const _renderAcInicio0 = renderAcInicio;
+renderAcInicio = function () {
+  _renderAcInicio0();
+  const band = document.querySelector('#main > .band'); if (!band) return;
+  band.insertAdjacentHTML('afterend', solCard());
+  const sol = document.querySelector('#main > .solc');
+  if (!document.querySelector('#main .acrev')) sol.insertAdjacentHTML('afterend', '<section class="card acrev"><div class="ch"><h3>Entregables por revisar</h3><span class="badge r">0</span></div><div class="empty">No tienes entregables pendientes de revisar.</div></section>');
+  const mias = A.filter(a => a.r === S.yo && a.st !== 'Terminado').sort((a, b) => (a.f + a.h).localeCompare(b.f + b.h));
+  const row = document.querySelector('#main > .row2');
+  (row || document.querySelector('#main > .acrev')).insertAdjacentHTML('afterend', `<section class="card"><div class="ch"><h3>Mis actividades pendientes</h3><span class="badge r">${mias.length}</span></div><span class="hint" style="text-align:left">Actividades de proyectos donde participa tu área. Al marcarlas, se envían a revisión.</span>
+    ${mias.length ? `<div class="rows">${mias.map(a => { const p = PROY.find(x => x.id === a.p) || { n: '', c: '#8FA192' }, venc = a.f < HOY; return `<div class="rw"><span class="okc ${a.st === 'Necesita revisión' ? 'yes' : 'pen'}">${a.st === 'Necesita revisión' ? '⟳' : '–'}</span><div style="min-width:0"><div class="t">${esc(a.t)}</div><div class="m">${venc ? `<b style="color:var(--bad)">Venció el ${fs(a.f)}</b>` : `<b>${fs(a.f)} · ${a.h}</b>`} · ${esc(p.n)}${a.st === 'Necesita revisión' ? ' · enviada a revisión' : ''}</div></div>${a.st === 'Necesita revisión' ? '' : `<button class="btn sm" data-acdone="${a.id}">Marcar como hecha</button>`}</div>`; }).join('')}</div>` : '<div class="empty">No tienes actividades pendientes.</div>'}</section>`);
+  bindSol();
+  document.querySelectorAll('[data-acdone]').forEach(b => b.onclick = () => { const a = A.find(x => x.id === b.dataset.acdone); a.st = 'Necesita revisión'; guardar(() => q(SB.rpc('area_entregar', { p_actividad: a.id }))); toast(`Actividad enviada a revisión con ${PERS[a.sup] ? PERS[a.sup].n : 'la supervisión'}.`); render(); });
+};
+
+// ---------- Inicio del usuario Gestión ----------
+const _renderInicio1 = renderInicio;
+renderInicio = function () {
+  _renderInicio1();
+  if (!esGes(S.yo)) return;
+  // Gestión no participa en Innovación semanal
+  const inn = document.querySelector('#main .inn-card'); if (inn) inn.remove();
+  document.querySelector('#main > .band').insertAdjacentHTML('afterend', solCard());
+  bindSol();
+};
+
+// ---------- Por revisar del usuario Gestión ----------
+const _renderAcRev0 = renderAcRev;
+renderAcRev = function () {
+  if (!esGes(S.yo)) return _renderAcRev0();
+  const rev = A.filter(a => a.sup === S.yo && a.st === 'Necesita revisión'), hechas = A.filter(a => a.sup === S.yo && a.st === 'Terminado');
+  document.getElementById('main').innerHTML = `
+    <div class="top"><h1>Por revisar</h1><span class="date">Actividades que te enviaron a revisión</span><div class="acts">${verComo()}</div></div>
+    <section class="card"><div class="ch"><h3>Esperan tu revisión</h3><span class="badge r">${rev.length}</span></div>${rev.length ? `<div class="rows">${rev.map(a => `<div class="rw"><span class="okc" style="background:#3C74D6;color:#fff">!</span><div style="min-width:0"><div class="t">${esc(a.t)}</div><div class="m">${esc(PERS[a.r].n)} · ${esc((PROY.find(p => p.id === a.p) || {}).n || '')} · entrega ${fs(a.f)}</div></div><button class="btn sm" data-gerev="${a.id}">Revisar</button></div>`).join('')}</div>` : '<div class="empty">No tienes actividades por revisar.</div>'}</section>
+    <section class="card"><div class="ch"><h3>Revisadas</h3><span class="badge r">${hechas.length}</span></div>${hechas.length ? `<div class="rows">${hechas.map(a => `<div class="rw"><span class="okc yes">✓</span><div style="min-width:0"><div class="t">${esc(a.t)}</div><div class="m">${esc(PERS[a.r].n)}</div></div></div>`).join('')}</div>` : '<div class="empty">Aún no hay actividades revisadas.</div>'}</section>`;
+  bindVerComo();
+  document.querySelectorAll('[data-gerev]').forEach(b => b.onclick = () => actividad(b.dataset.gerev));
+};
+
+// ---------- Proyectos (administradoras): solicitudes recibidas ----------
+const _renderProy0 = renderProy;
+renderProy = function () {
+  _renderProy0();
+  if (!PERS[S.yo].admin) return;
+  const abiertas = SOL.filter(s => !['Aceptada', 'No procede'].includes(s.st)); if (!abiertas.length) return;
+  const top = document.querySelector('#main > .top'); if (!top) return;
+  top.insertAdjacentHTML('afterend', `<section class="card solin"><div class="ch"><h3>Solicitudes recibidas</h3><span class="badge r">${abiertas.length}</span><span class="sub r">De áreas solicitantes y del equipo</span></div>
+    <div class="soll">${abiertas.map(s => `<button class="solr" data-sol="${s.id}"><span class="t"><b>${esc(s.t)}</b><small>${esc(PERS[s.por].n)} · ${esc(s.area)} · prioridad ${esc(s.pri).toLowerCase()} · para el ${fs(s.fdes)}</small></span>${solChip(s.st)}</button>`).join('')}</div></section>`);
+  document.querySelectorAll('.solin [data-sol]').forEach(b => b.onclick = () => solDetalle(b.dataset.sol));
+};
+
+// ---------- campana: solicitudes y avisos de plataforma ----------
+SECN.prog = 'Programas';
+NICO.sol = ['✉', '#3C74D6']; NICO.pap = ['▦', '#1F5337']; NICO.pok = ['✓', '#2E9E62']; NICO.pgrab = ['▶', '#5E9A22'];
+const _pendientesDe0 = pendientesDe;
+pendientesDe = function (k) {
+  const out = _pendientesDe0(k).filter(x => !(x.view === 'prog' && x.tipo === 'ses') && !(esGes(k) && ['inn', 'iniv', 'ind'].includes(x.view))), yo = PERS[k];
+  if (yo.admin) SOL.filter(s => s.st === 'Recibida').forEach(s => out.push({ view: 'proy', tipo: 'sol', txt: `Nueva solicitud: ${s.t}`, det: `${PERS[s.por].n} · ${s.area}`, go: () => { S.view = 'proy'; render(); solDetalle(s.id); }, urg: false }));
+  if (!yo.admin) SOL.filter(s => s.por === k && s.st === 'Información solicitada').forEach(s => out.push({ view: 'ini', tipo: 'aj', txt: `Completa tu solicitud: ${s.t}`, det: (s.hist[s.hist.length - 1] || {}).com || '', go: () => solDetalle(s.id), urg: true }));
+  if (yo.admin || esAcad(k)) PG.feed.filter(n => n.f === HOY && !n.leido[k]).forEach(n => out.push({ view: 'prog', tipo: n.tipo === 'ap' ? 'pap' : n.tipo === 'grab' ? 'pgrab' : 'pok', txt: n.t, det: `${n.d} · ${n.h}`, go: () => { n.leido[k] = 1; guardarPG(); if (n.tipo === 'ap') correoAperturas(n); else if (n.u && corriendo().some(r => r.g.id === n.gid && r.u === n.u)) modDetalle(n.gid, n.u); else genDetalle(n.gid); render(); }, urg: false }));
+  return out;
+};
+
+// ---------- Ajustes: notificaciones nuevas, permisos y tipo de usuario ----------
+NTIP.push(['apReg', 'Aperturas del mes registradas: desglose de lo que dio de alta Gestión (informativo, el mismo día)', 'Administradoras y Académico'],
+  ['apOk', 'Todo está en orden en plataforma: apertura confirmada o módulo publicado (el mismo día)', 'Administradoras y Académico'],
+  ['apGrab', 'Grabación de sesión disponible en plataforma, al marcarla Gestión (el mismo día)', 'Administradoras y Académico'],
+  ['sol', 'Nueva solicitud al área de Innovación & Disrupción', 'Administradoras']);
+Object.assign(CFG.notif, { apReg: [true, true], apOk: [true, true], apGrab: [true, true], sol: [true, true] });
+PERMS.forEach(r => { const n = r[0];
+  const area = /^Ver Inicio/.test(n) ? 'Inicio y Mis proyectos' : /^Revisar/.test(n) ? 'Entregables de su área' : 0;
+  const ges = /^Ver Inicio/.test(n) ? 'Inicio y Mis proyectos' : /^Ver Dashboard/.test(n) ? 'Solo Programas' : /^Crear proyectos/.test(n) ? 0 : /^Agregar actividades/.test(n) ? 1 : /^Editar actividades/.test(n) ? 'Las suyas' : /^Revisar/.test(n) ? 'Si es supervisor asignado' : /^Enviar reporte/.test(n) ? 1 : 0;
+  const ext = /^Ver Inicio/.test(n) ? 'Inicio y Mis proyectos' : /^Ver Dashboard/.test(n) ? 'Solo Programas (consulta)' : /^Revisar/.test(n) ? 'Entregables de su área' : 0;
+  r.push(ges, ext, area); });
+PERMS.push(['Enviar solicitudes al área de Innovación & Disrupción', 1, 1, 0, 0, 1, 1, 1],
+  ['Programas: dar de alta aperturas, llenar checklist, confirmar plataforma y publicar módulos', 1, 1, 0, 0, 1, 0, 0],
+  ['Avisos de plataforma: aperturas registradas, todo en orden y grabaciones', 1, 1, 0, 0, 0, 1, 0],
+  ['Por revisar', 0, 0, 0, 0, 'Actividades que le asignan', 'Entregables de su área', 'Entregables de su área']);
+
+// Coordinación de Schoology = usuario Gestión
+const _cargarProgramas0 = cargarProgramas;
+cargarProgramas = function () { const ya = CATP.length; _cargarProgramas0(); if (!ya || !PG.coord || !esGes(PG.coord)) { const g = Object.keys(PERS).find(esGes); if (g && !esGes(PG.coord)) PG.coord = g; } };
+
+// ---------- barra inferior en teléfono ----------
+TABS.ext = [['navIni', 'Inicio', 'ini'], ['navProy', 'Proyectos', 'proy'], ['navRev', 'Por revisar', 'rev'], ['navProg', 'Programas', 'prog']];
+TABS.acad = TABS.ext; TABS.ges = TABS.ext;
+TABS.ext = [['navIni', 'Inicio', 'ini'], ['navProy', 'Proyectos', 'proy'], ['navRev', 'Por revisar', 'rev'], ['navAdmin', 'Perfil', 'aj']];
+
+// Programas siempre abre en su página principal desde el menú
+(() => { const b = document.getElementById('navProg'), o = b.onclick; b.onclick = () => { PG.view = 'home'; o && o(); }; })();
+
+
+// ---------- Áreas solicitantes y Académico: revisión de actividades y proyecto entregado ----------
+// Proyectos entregados a tu área (últimos 7 días); el correo lo envía la base al terminar el proyecto
+const ENT_LEI = (() => { try { return new Set(JSON.parse(localStorage.getItem('id-entregas-leido') || '[]')); } catch (e) { return new Set(); } })();
+const entregasDe = k => PROY.filter(p => p.est === 'Terminado' && p.fter && p.fter >= add(HOY, -7) && PERS[k] && p.area === PERS[k].area && !ENT_LEI.has(p.id)).map(p => ({ p: p.id, f: p.fter, dest: [k], leido: {} }));
+const actRevArea = k => A.filter(a => a.sup === k && a.st === 'Necesita revisión');
+NICO.ent = ['✓', '#1F5337'];
+const _pendientesDe1 = pendientesDe;
+pendientesDe = function (k) {
+  const out = _pendientesDe1(k), yo = PERS[k];
+  if (!yo.ext) return out;
+  actRevArea(k).forEach(a => out.push({ view: 'rev', tipo: 'rev', txt: `Revisar actividad: ${a.t}`, det: `${PERS[a.r].n} · ${(PROY.find(p => p.id === a.p) || {}).n || ''}`, go: () => actividad(a.id), urg: true }));
+  entregasDe(k).forEach(e => { const p = PROY.find(x => x.id === e.p); if (!p) return;
+    out.push({ view: 'proy', tipo: 'ent', txt: `Proyecto entregado: ${p.n}`, det: `Entregado el ${fs(e.f)} · revisa los entregables y cuéntanos si sirvió`, go: () => { ENT_LEI.add(p.id); try { localStorage.setItem('id-entregas-leido', JSON.stringify([...ENT_LEI].slice(-200))); } catch (er) { } proyecto(p.id); render(); }, urg: false }); });
+  // el aviso de "proyecto terminado" se sustituye por "proyecto entregado" cuando existe
+  return out.filter(x => !(x.tipo === 'val' && x.view === 'proy' && entregasDe(k).some(e => x.txt.endsWith((PROY.find(p => p.id === e.p) || {}).n))));
+};
+// Por revisar del área: entregables + actividades asignadas para su revisión
+const _renderAcRev1 = renderAcRev;
+renderAcRev = function () {
+  _renderAcRev1();
+  if (!esExt(S.yo)) return;
+  const l = actRevArea(S.yo), first = document.querySelector('#main > section'); if (!first) return;
+  first.insertAdjacentHTML('afterend', `<section class="card"><div class="ch"><h3>Actividades por revisar</h3><span class="badge r">${l.length}</span></div><span class="hint" style="text-align:left">Actividades de los proyectos de tu área donde eres responsable de la revisión.</span>
+    ${l.length ? `<div class="rows">${l.map(a => `<div class="rw"><span class="okc" style="background:#3C74D6;color:#fff">!</span><div style="min-width:0"><div class="t">${esc(a.t)}</div><div class="m">${esc(PERS[a.r].n)} · ${esc((PROY.find(p => p.id === a.p) || {}).n || '')} · enviada para el ${fs(a.f)}</div></div><button class="btn sm" data-arv="${a.id}">Revisar</button></div>`).join('')}</div>` : '<div class="empty">No tienes actividades por revisar.</div>'}</section>`);
+  document.querySelectorAll('[data-arv]').forEach(b => b.onclick = () => actividad(b.dataset.arv));
+};
+// Inicio del área: las actividades por revisar se suman al bloque de entregables
+const _renderAcInicio1 = renderAcInicio;
+renderAcInicio = function () {
+  _renderAcInicio1();
+  const l = actRevArea(S.yo), box = document.querySelector('#main .acrev'); if (!box || !l.length) return;
+  const empty = box.querySelector('.empty'); if (empty) empty.remove();
+  box.insertAdjacentHTML('beforeend', `<div class="rows">${l.map(a => `<div class="rw"><span class="okc" style="background:#3C74D6;color:#fff">!</span><div style="min-width:0"><div class="t">${esc(a.t)}</div><div class="m">Actividad · ${esc(PERS[a.r].n)} · ${esc((PROY.find(p => p.id === a.p) || {}).n || '')}</div></div><button class="btn sm" data-arv="${a.id}">Revisar</button></div>`).join('')}</div>`);
+  const b = box.querySelector('.badge'); if (b) b.textContent = +b.textContent + l.length;
+  box.querySelectorAll('[data-arv]').forEach(x => x.onclick = () => actividad(x.dataset.arv));
+};
+NTIP.push(['revArea', 'Una actividad o entregable necesita mi revisión', 'Académico y áreas solicitantes'],
+  ['proyEnt', 'Un proyecto de mi área fue entregado', 'Académico y áreas solicitantes']);
+Object.assign(CFG.notif, { revArea: [true, true], proyEnt: [true, true] });
+// Gestión: sin reporte de cierre y fuera de indicadores
+PERMS.forEach(r => { if (/^Enviar reporte/.test(r[0])) r[5] = 0; });
+PERMS.push(['Cuenta en los indicadores principales', 0, 1, 1, 1, 0, 0, 0]);
+
+
+/* =====================================================================
+   PROGRAMAS · conexión con Supabase (producción)
+   Tablas: prg_catalogo, prg_generaciones, prg_estado, prg_feed, prg_ajustes, solicitudes
+   ===================================================================== */
+const SNAP = { cat: {}, gen: {}, est: {}, coord: null, img: '' };
+const PRGX = { listo: false, sembrando: false };
+const LEIDOS = (() => { try { return new Set(JSON.parse(localStorage.getItem('id-feed-leido') || '[]')); } catch (e) { return new Set(); } })();
+const FEED_T = { apReg: 'ap', apOk: 'ok', apGrab: 'grab' }, FEED_DB = { ap: 'apReg', ok: 'apOk', grab: 'apGrab' };
+const estRow = gid => ({ gen_id: gid, chk: PG.chk[gid] || {}, ok: PG.ok[gid] || null,
+  pub: Object.fromEntries(Object.entries(PG.pub).filter(([k]) => k.startsWith(gid + '|')).map(([k, v]) => [k.slice(gid.length + 1), v])) });
+const puedePrg = () => !!PERS[S.yo] && (PERS[S.yo].admin || PERS[S.yo].gestion);
+
+async function sembrarCatalogo() {
+  if (PRGX.sembrando) return; PRGX.sembrando = true;
+  try {
+    const r = await fetch('programas.json?v=' + (CONF.version || '')); if (!r.ok) throw new Error('No se encontró programas.json');
+    const D = await r.json();
+    const cat = D.cat.map(c => ({ ...c, profs: c.profs.map(x => x || ''), coord: c.coord || { si: false, n: '', a: '' } }));
+    const gens = D.gens.map(g => { const p = cat.find(x => x.id === g.pid); return { ...g, id: `${g.pid}-g${g.gen}${g.mod ? '-m' + g.mod : ''}`, n: p ? p.n : g.nom, mes: mesDe(g.ap) }; });
+    for (let i = 0; i < cat.length; i += 10) await q(SB.from('prg_catalogo').upsert(cat.slice(i, i + 10).map(p => ({ id: p.id, inst: p.inst, nom: p.nom, data: p }))));
+    for (let i = 0; i < gens.length; i += 20) await q(SB.from('prg_generaciones').upsert(gens.slice(i, i + 20).map(g => ({ id: g.id, pid: g.pid, data: g }))));
+    PRGX.recien = true; toast(`Catálogo cargado: ${cat.length} programas y ${gens.length} generaciones.`);
+  } finally { PRGX.sembrando = false; }
+}
+
+async function cargarPRG() {
+  const t = (n, f) => q(f ? f(SB.from(n).select('*')) : SB.from(n).select('*'));
+  let cat, gens, est, feed, aj, sol;
+  try {
+    [cat, gens, est, feed, aj, sol] = await Promise.all([t('prg_catalogo'), t('prg_generaciones'), t('prg_estado'),
+      t('prg_feed', x => x.gte('fecha', add(HOY, -7)).order('created_at', { ascending: false })), q(SB.from('prg_ajustes').select('*').maybeSingle()),
+      t('solicitudes', x => x.order('created_at', { ascending: false }))]);
+  } catch (e) { console.warn('Programas: faltan las tablas de la versión 1.6', e); PRGX.listo = false; return; }
+  if (!cat.length && PERS[S.yo] && PERS[S.yo].maestra) { try { await sembrarCatalogo(); [cat, gens] = await Promise.all([t('prg_catalogo'), t('prg_generaciones')]); } catch (e) { console.error(e); toast('No se pudo cargar el catálogo inicial: ' + e.message); } }
+  vaciar(CATP); vaciar(GENS); vaciar(PG.chk); vaciar(PG.ok); vaciar(PG.pub); PG.feed.length = 0;
+  vaciar(SNAP.cat); vaciar(SNAP.gen); vaciar(SNAP.est);
+  cat.sort((a, b) => a.nom.localeCompare(b.nom)).forEach(r => { CATP.push(r.data); SNAP.cat[r.data.id] = JSON.stringify(r.data); });
+  gens.forEach(r => { GENS.push(r.data); SNAP.gen[r.data.id] = JSON.stringify(r.data); });
+  GENS.sort((a, b) => (a.ap || '').localeCompare(b.ap || '') || a.nom.localeCompare(b.nom));
+  est.forEach(r => { if (r.chk && Object.keys(r.chk).length) PG.chk[r.gen_id] = r.chk; if (r.ok) PG.ok[r.gen_id] = r.ok; Object.entries(r.pub || {}).forEach(([u, v]) => { PG.pub[`${r.gen_id}|${u}`] = v; }); });
+  GENS.forEach(g => { SNAP.est[g.id] = JSON.stringify(estRow(g.id)); });
+  feed.forEach(r => PG.feed.push({ id: r.id, tipo: FEED_T[r.tipo] || r.tipo, t: r.titulo, d: r.detalle || '', gid: r.gid, u: r.u, f: r.fecha, h: r.hora || '', por: r.por, gens: (r.extra || {}).gens, mes: (r.extra || {}).mes, leido: LEIDOS.has(r.id) ? { [S.yo]: 1 } : {} }));
+  vaciar(IMG.cov); vaciar(IMG.logo);
+  Object.assign(IMG.cov, (aj && aj.portadas) || {}); Object.assign(IMG.logo, (aj && aj.logos) || {});
+  SNAP.img = JSON.stringify(IMG);
+  PG.coord = (aj && aj.coord) || Object.keys(PERS).find(k => PERS[k].gestion && !PERS[k].off) || null; SNAP.coord = PG.coord;
+  SOL.length = 0;
+  sol.forEach(r => SOL.push({ id: r.id, t: r.titulo, tipo: r.tipo || '', inst: r.institucion || '', area: r.area || '', obj: r.objetivo || '', ent: r.entregables || '', fdes: r.fecha_deseada, pri: r.prioridad || 'Media', link: r.link || '', por: r.por, f: r.fecha, st: r.estado, hist: r.hist || [] }));
+  PRGX.listo = true;
+  if (PRGX.recien) { PRGX.recien = false; puntoDePartida(); }
+}
+// Al cargar el catálogo por primera vez, lo ya ocurrido se registra como hecho para no generar avisos atrasados
+function puntoDePartida() {
+  GENS.forEach(g => {
+    const st = PG.chk[g.id] = PG.chk[g.id] || {};
+    chkDe(g).forEach(s => s.it.forEach(it => { const e = grabEvento(g, it), lim = e ? e.f : (s.k === 'mod' ? (visDe(g, s) || g.ap) : g.ap); if (lim && lim < HOY) st[ckK(s, it)] = 1; }));
+    if (g.ap && g.ap < HOY) PG.ok[g.id] = g.ap;
+  });
+  corriendo().forEach(r => { if (r.f < HOY) PG.pub[`${r.g.id}|${r.u}`] = r.f; });
+  guardarPG();
+}
+// La etiqueta "Admin" del menú solo aplica a administradoras
+const _render0 = render;
+render = function () { _render0(); const b = document.querySelector('#navProg .soon'); if (b && PERS[S.yo]) b.style.display = PERS[S.yo].admin ? '' : 'none'; };
+const _cargar0 = cargar;
+cargar = async function () { await _cargar0(); await cargarPRG(); };
+TABLAS_VIVO.push('prg_estado', 'prg_generaciones', 'prg_catalogo', 'prg_feed', 'prg_ajustes', 'solicitudes');
+
+// Los datos ya vienen de la base; solo se completa la coordinación
+cargarProgramas = function () { if (!PG.coord) PG.coord = Object.keys(PERS).find(k => PERS[k].gestion && !PERS[k].off) || null; };
+
+guardarPG = function () {
+  try { localStorage.setItem('id-feed-leido', JSON.stringify(PG.feed.filter(n => n.leido && n.leido[S.yo]).map(n => n.id).concat([...LEIDOS]).slice(-300))); } catch (e) { }
+  if (!PRGX.listo || !puedePrg()) return;
+  const cats = CATP.filter(p => JSON.stringify(p) !== SNAP.cat[p.id]);
+  const gens = GENS.filter(g => JSON.stringify(g) !== SNAP.gen[g.id]);
+  const ests = GENS.map(g => estRow(g.id)).filter(r => JSON.stringify(r) !== SNAP.est[r.gen_id]);
+  const ops = [];
+  if (cats.length) { cats.forEach(p => SNAP.cat[p.id] = JSON.stringify(p)); ops.push(q(SB.from('prg_catalogo').upsert(cats.map(p => ({ id: p.id, inst: p.inst, nom: p.nom, data: p }))))); }
+  if (gens.length) { gens.forEach(g => SNAP.gen[g.id] = JSON.stringify(g)); ops.push(q(SB.from('prg_generaciones').upsert(gens.map(g => ({ id: g.id, pid: g.pid, data: g }))))); }
+  if (ests.length) { ests.forEach(r => SNAP.est[r.gen_id] = JSON.stringify(r)); ops.push(q(SB.from('prg_estado').upsert(ests.map(r => ({ ...r, updated_by: S.yo, updated_at: new Date().toISOString() }))))); }
+  if (PG.coord !== SNAP.coord && PERS[S.yo].maestra) { SNAP.coord = PG.coord; ops.push(q(SB.from('prg_ajustes').upsert({ id: 1, coord: PG.coord }))); }
+  if (ops.length) Promise.all(ops).catch(e => { console.error(e); toast('No se pudo guardar en Programas: ' + (e.message || 'revisa tu conexión')); recargar(); });
+};
+
+// Imágenes: se suben al almacenamiento y se guarda su dirección
+const dataABlob = u => { const [h, b] = u.split(','), m = h.match(/:(.*?);/)[1], s = atob(b), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return new Blob([a], { type: m }); };
+guardarIMG = function () {
+  if (!puedePrg()) return false;
+  (async () => {
+    try {
+      for (const [grupo, obj] of [['cov', IMG.cov], ['logo', IMG.logo]]) for (const [k, v] of Object.entries(obj)) {
+        if (k === '__w' || !String(v).startsWith('data:')) continue;
+        const path = `prg/${grupo}-${String(k).replace(/[^a-z0-9]/gi, '')}-${Date.now()}.webp`;
+        const { error } = await SB.storage.from('portadas').upload(path, dataABlob(v), { contentType: 'image/webp', upsert: true }); if (error) throw error;
+        obj[k] = SB.storage.from('portadas').getPublicUrl(path).data.publicUrl;
+      }
+      const cov = Object.fromEntries(Object.entries(IMG.cov).filter(([k]) => k !== '__w'));
+      const nuevo = JSON.stringify({ cov, logo: IMG.logo }); if (nuevo === SNAP.img) return; SNAP.img = nuevo;
+      await q(SB.from('prg_ajustes').upsert({ id: 1, portadas: cov, logos: IMG.logo }));
+    } catch (e) { console.error(e); toast('No se pudo guardar la imagen: ' + (e.message || 'revisa tu conexión')); }
+  })();
+  return true;
+};
+
+// Avisos del mismo día: se registran y la base los envía por correo y notificación
+const _notificar0 = notificar;
+notificar = function (tipo, t, d, gid, u, extra) {
+  _notificar0(tipo, t, d, gid, u, extra);
+  const n = PG.feed[0];
+  q(SB.from('prg_feed').insert({ id: n.id, tipo: FEED_DB[tipo] || tipo, titulo: t, detalle: d, gid: gid || null, u: u || null, fecha: HOY, hora: n.h, por: S.yo,
+    extra: extra ? { gens: extra.gens, mes: extra.mes } : null, html: tipo === 'ap' ? htmlAperturas(extra) : null }))
+    .catch(e => { console.error(e); toast('El aviso no se pudo registrar: ' + (e.message || '')); });
+};
+function htmlAperturas(extra) {
+  const gens = ((extra || {}).gens || []).map(id => GENS.find(g => g.id === id)).filter(Boolean);
+  const td = 'padding:8px 6px;border-bottom:1px solid #E3E8EC;font-size:12.5px;color:#0F1F2B;vertical-align:top;';
+  return `<tr><td style="padding:14px 22px 4px;font-size:13.5px;color:#0F1F2B;line-height:1.5;"><b>${esc(PERS[S.yo].n)}</b> registró las aperturas de <b>${mesNombre(extra.mes)}</b>. Este es el desglose de lo que se dio de alta:</td></tr>
+<tr><td style="padding:6px 22px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">
+<tr>${['Programa', 'Gen.', 'Institución', 'Apertura', 'Módulos', 'Sesiones'].map(h => `<th align="left" style="font-size:11px;color:#6A7782;padding:6px;border-bottom:2px solid #1F5337;">${h}</th>`).join('')}</tr>
+${gens.map(g => `<tr><td style="${td}"><b>${esc(g.nom)}</b><div style="font-size:11.5px;color:#6A7782;">${esc(g.n)}</div></td><td style="${td}">G${g.gen}${g.mod ? ' · M' + g.mod : ''}</td><td style="${td}">${esc(g.inst)}</td><td style="${td}">${fs(g.ap)}</td><td style="${td}">${new Set(g.ev.filter(e => e.u).map(e => e.u)).size}</td><td style="${td}">${g.ev.filter(e => esSesion(e.t)).length}</td></tr>`).join('')}
+</table></td></tr>
+<tr><td style="padding:8px 22px;font-size:12.5px;color:#6A7782;line-height:1.5;">El calendario de cada generación ya está en la plataforma. Recibirás otro aviso cuando se confirme que todo está en orden en Schoology y cada vez que se suba una grabación. Correo informativo, no requiere respuesta.</td></tr>`;
+}
+NTIP.push(['sch', 'Avisos diarios de Schoology: aperturas, módulos por publicar, sesiones del día y grabaciones pendientes', 'Usuario Gestión']);
+if (!CFG.notif.sch) CFG.notif.sch = [true, true];
+
 iniciar();
 })();
