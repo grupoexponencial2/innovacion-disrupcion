@@ -1626,7 +1626,7 @@ document.getElementById('navProg').onclick = () => { S.view = 'prog'; closeSheet
    ===================================================================== */
 const CONF = window.ID_CONFIG;
 const esBec = () => !!PERS[S.yo] && PERS[S.yo].t === 'becario';
-const puedeCrearP = () => !!PERS[S.yo] && (PERS[S.yo].admin || ['usuario', 'becario'].includes(PERS[S.yo].t));
+const puedeCrearP = () => !!PERS[S.yo] && (PERS[S.yo].admin || (PERS[S.yo].t === 'usuario' && !PERS[S.yo].gestion));
 const participa = p => !!p && !!PERS[S.yo] && ['usuario', 'becario'].includes(PERS[S.yo].t) && (p.eq || []).includes(S.yo);
 const puedeAgregarAct = p => gestiona(p) || participa(p);
 const gestionaAct = a => !!a && (gestiona(pj(a.p)) || (a.creador && a.creador === S.yo && !esBec()));
@@ -1653,14 +1653,14 @@ async function cargar() {
   perf.forEach(p => PERS[p.id] = { n: p.nombre || p.email, rol: p.rol || '', tipo: p.gestion && p.tipo === 'usuario' ? 'Gestión' : p.tipo === 'area' && p.area === 'Académico' ? 'Académico' : TIPO_LABEL[p.tipo], t: p.tipo, gestion: !!p.gestion && p.tipo === 'usuario', admin: ['maestra', 'admin'].includes(p.tipo), maestra: p.tipo === 'maestra', ext: p.tipo === 'area', area: p.area, c: p.color || '#2A6243', off: !p.activo, email: p.email, foto: p.foto || null, desde: p.created_at ? iso(new Date(p.created_at)) : null });
   CATS = cats;
   const fill = (arr, t) => { const v = cats.filter(c => c.tipo === t).map(c => c.valor); arr.length = 0; arr.push(...v); };
-  fill(TIPOS, 'tipo_proyecto'); fill(INSTS, 'institucion'); fill(AREAS, 'area'); fill(MEDIOS_E, 'medio_entrega'); fill(MEDIOS, 'medio_retro');
+  fill(TIPOS, 'tipo_proyecto'); TIPOS_PRG.forEach(t => { if (!TIPOS.includes(t)) TIPOS.push(t); }); fill(INSTS, 'institucion'); fill(AREAS, 'area'); fill(MEDIOS_E, 'medio_entrega'); fill(MEDIOS, 'medio_retro');
   if (cfg) { Object.assign(META, cfg.metas || {}); CFG.horaRep = cfg.hora_rep || CFG.horaRep; CFG.horaAgenda = cfg.hora_agenda || CFG.horaAgenda; Object.entries(cfg.notif || {}).forEach(([k, v]) => { if (CFG.notif[k]) CFG.notif[k] = v; }); }
   vaciar(PROY);
-  proys.forEach(p => PROY.push({ id: p.id, n: p.nombre, c: p.color || '#8DC63F', comp: p.fcomp, fsol: p.fsol, tipo: p.tipo, inst: p.institucion, area: p.area, est: p.estado, sb: !!p.standby, sbr: p.standby_razon || '', sbd: p.standby_desde || null, fter: p.fter, foto: p.foto || null, creador: p.created_by,
+  proys.forEach(p => PROY.push({ id: p.id, n: p.nombre, c: p.color || '#8DC63F', comp: p.fcomp, fsol: p.fsol, tipo: p.tipo, inst: p.institucion, area: p.area, est: p.estado, sb: !!p.standby, sbr: p.standby_razon || '', sbd: p.standby_desde || null, fter: p.fter, foto: p.foto || null, creador: p.created_by, mods: Array.isArray(p.modulos) && p.modulos.length ? p.modulos : null,
     eq: peq.filter(x => x.proyecto_id === p.id).map(x => x.perfil_id),
     imp: p.imp_frec || p.imp_final ? { frec: p.imp_frec, medio: p.imp_medio, quien: p.imp_quien || '', com: p.imp_com || '', valor: p.imp_valor || '', impl: p.imp_impl, final: p.imp_final, por: p.imp_por, ffin: p.imp_ffin } : undefined }));
   vaciar(A);
-  acts.forEach(a => A.push({ id: a.id, p: a.proyecto_id, t: a.titulo, r: a.responsable, sup: a.supervisor || a.responsable, ini: a.inicio || a.entrega, f: a.entrega, h: (a.hora || '17:00').slice(0, 5), st: a.estado, o: a.orden ?? null,
+  acts.forEach(a => A.push({ id: a.id, p: a.proyecto_id, t: a.titulo, r: a.responsable, sup: a.supervisor || a.responsable, ini: a.inicio || a.entrega, f: a.entrega, h: (a.hora || '17:00').slice(0, 5), st: a.estado, o: a.orden ?? null, mod: a.modulo ?? null,
     ent: a.entregable || '', ubi: a.ubicacion || '', notas: a.notas || '', val: a.requiere_val, ext: a.ext_estado ? { st: a.ext_estado === 'Aprobado' ? 'Aprobado' : a.ext_estado, fenv: a.ext_fenv } : null,
     extH: revs.filter(r => r.actividad_id === a.id).map(r => ({ ok: r.aprobado, f: r.fecha, com: r.comentario || '', por: r.por })),
     fdone: a.fdone ? iso(new Date(a.fdone)) : null, creador: a.created_by || null, aj: ajs.filter(j => j.actividad_id === a.id).map(mapAj) }));
@@ -1691,7 +1691,7 @@ async function recargar() { try { await cargar(); } catch (e) { console.error(e)
 
 const DB = {
   proyecto: async (p, nuevo) => {
-    const row = { nombre: p.n, tipo: p.tipo, institucion: p.inst, area: p.area, fsol: p.fsol || null, fcomp: p.comp || null, color: p.c, estado: p.est || 'Activo', fter: p.fter || null };
+    const row = { nombre: p.n, tipo: p.tipo, institucion: p.inst, area: p.area, fsol: p.fsol || null, fcomp: p.comp || null, color: p.c, estado: p.est || 'Activo', fter: p.fter || null, modulos: p.mods && p.mods.length ? p.mods : null };
     if (!PERS[S.yo].admin && !p.eq.includes(S.yo)) p.eq.push(S.yo);
     if (nuevo) { await q(SB.from('proyectos').insert({ id: p.id, ...row })); p.creador = S.yo; } else await q(SB.from('proyectos').update(row).eq('id', p.id));
     await q(SB.from('proyecto_equipo').delete().eq('proyecto_id', p.id));
@@ -1701,7 +1701,7 @@ const DB = {
   estadoProyecto: p => q(SB.from('proyectos').update({ estado: p.est, fter: p.est === 'Terminado' ? (p.fter || HOY) : null, ...(p.est === 'Terminado' ? {} : { imp_frec: null, imp_final: false }) }).eq('id', p.id)),
   impacto: p => q(SB.from('proyectos').update({ imp_frec: p.imp.frec || null, imp_medio: p.imp.medio || null, imp_quien: p.imp.quien || null, imp_com: p.imp.com || null, imp_valor: p.imp.valor || null, imp_impl: p.imp.impl || null, imp_final: !!p.imp.final, imp_por: S.yo, imp_ffin: p.imp.final ? HOY : null }).eq('id', p.id)),
   actividad: (a, nuevo) => {
-    const row = { proyecto_id: a.p, titulo: a.t, responsable: a.r, supervisor: a.sup || a.r, inicio: a.ini || a.f, entrega: a.f, hora: a.h || '17:00', entregable: a.ent || null, ubicacion: a.ubi || null, notas: a.notas || null, estado: a.st, requiere_val: !!a.val };
+    const row = { proyecto_id: a.p, titulo: a.t, responsable: a.r, supervisor: a.sup || a.r, inicio: a.ini || a.f, entrega: a.f, hora: a.h || '17:00', entregable: a.ent || null, ubicacion: a.ubi || null, notas: a.notas || null, estado: a.st, requiere_val: !!a.val, modulo: a.mod ?? null };
     if (!nuevo) { if (!gestionaAct(a)) { delete row.proyecto_id; delete row.responsable; delete row.requiere_val; } else if (!PERS[S.yo].admin) delete row.proyecto_id; }
     return nuevo ? q(SB.from('actividades').insert({ id: a.id, ...row })) : q(SB.from('actividades').update(row).eq('id', a.id));
   },
@@ -1962,7 +1962,7 @@ function borrarProyecto(p) {
   };
 }
 
-/* ===== v1.6 · Programas, Gestión, Académico y solicitudes ===== */
+/* ===== v1.7 · Programas, Gestión, Académico, solicitudes y programas como proyecto ===== */
 /* =====================================================================
    PROGRAMAS · catálogo, aperturas por generación, calendario general y
    checklist de plataforma (Schoology). Datos iniciales: estimador ideal
@@ -2066,7 +2066,7 @@ function cargarProgramas() {
   const unidad = (p, u) => { const n = u.slice(1); return (p && p.units[+n - 1]) || null; };
   PRG_DATA.gens.forEach(g => {
     const p = CATP.find(x => x.id === g.pid);
-    GENS.push({ ...g, id: `${g.pid}-g${g.gen}${g.mod ? '-m' + g.mod : ''}`, n: p ? p.n : g.nom, mes: mesDe(g.ap) });
+    GENS.push({ ...g, id: `${g.pid}-g${g.gen}${g.mod ? '-m' + g.mod : ''}`, n: p ? p.n : g.nom, mes: mesAp(g.ap) });
   });
   try { const s = JSON.parse(localStorage.getItem('id-programas-v3') || 'null'); if (s) { Object.assign(PG.chk, s.chk || {}); if (s.coord) PG.coord = s.coord; Object.assign(PG.ok, s.ok || {}); if (Array.isArray(s.feed)) PG.feed.push(...s.feed); Object.assign(PG.pub, s.pub || {}); (s.nuevosP || []).forEach(p => { if (!CATP.some(x => x.id === p.id)) CATP.push(p); }); (s.nuevasG || []).forEach(g => { if (!GENS.some(x => x.id === g.id)) GENS.push(g); }); Object.entries(s.tpls || {}).forEach(([id, t]) => { const p = CATP.find(x => x.id === id); if (p) { p.tpl = t; p.tplEd = true; } }); } } catch (e) { }
   try { const im = JSON.parse(localStorage.getItem('id-programas-img') || 'null'); if (im) { Object.assign(IMG.cov, im.cov || {}); Object.assign(IMG.logo, im.logo || {}); } } catch (e) { }
@@ -2159,6 +2159,7 @@ function renderProg() {
   if (PG.view === 'cat') return renderCatalogo();
   if (PG.view === 'ape') return renderAperturas();
   if (PG.view === 'apeg') return renderGrupo();
+  if (PG.view === 'apem') return renderMesAp();
   const base = new Date(HOY.slice(0, 8) + '01T12:00:00'); base.setMonth(base.getMonth() + PG.mo);
   const mes = iso(base).slice(0, 7), mesHoy = HOY.slice(0, 7);
   const aMes = GENS.filter(g => g.mes === mesHoy), semFin = add(HOY, 6);
@@ -2334,12 +2335,14 @@ function programaDetalle(id) {
 
 // ---------- aperturas ----------
 // Programas corriendo: módulos de programas que abrieron en meses anteriores y se publican en el mes
+// Mes de apertura: las fechas del 1 al 15 pertenecen a las aperturas del mes anterior
+const mesAp = f => { if (!f) return ''; if (+f.slice(8) > 15) return f.slice(0, 7); const d = dOf(f.slice(0, 8) + '01'); d.setMonth(d.getMonth() - 1); return iso(d).slice(0, 7); };
 const numU = u => (String(u || '').match(/\d+/) || [])[0];
 function corriendo() {
   const out = [];
   GENS.forEach(g => { if (g.mod) return;
-    g.ev.forEach(e => { if (e.t !== 'Visualización en plataforma' || !e.f || !e.u || mesDe(e.f) <= g.mes) return;
-      out.push({ g, u: e.u, f: e.f, mes: mesDe(e.f), mn: e.mn || ((progDe(g).units[+numU(e.u) - 1] || {}).n) || '' }); }); });
+    g.ev.forEach(e => { if (e.t !== 'Visualización en plataforma' || !e.f || !e.u || mesAp(e.f) <= g.mes) return;
+      out.push({ g, u: e.u, f: e.f, mes: mesAp(e.f), mn: e.mn || ((progDe(g).units[+numU(e.u) - 1] || {}).n) || '' }); }); });
   return out;
 }
 const secMod = (g, u) => chkDe(g).filter(s => s.k === 'mod' && numU(s.s) === numU(u));
@@ -2357,28 +2360,72 @@ const gruposAp = () => gruposMes().filter(x => x.gens.length);
 const barra = (v, c) => `<span class="pgbar"><i style="width:${v}%;${c ? `background:${c}` : ''}"></i></span>`;
 const anillo = (v, s = 64) => `<span class="pgring" style="--v:${v};width:${s}px;height:${s}px"><b>${v}%</b></span>`;
 const logoCaja = (inst0, cls = '') => { const lg = logoDe(inst0); return `<span class="pgap2-lg ${cls}">${lg ? `<img src="${lg}" alt="${esc(marcaDe(inst0))}">` : `<em>${esc(marcaDe(inst0))}</em>`}</span>`; };
+const GRUPOS_INST = ['UVM B2C y UVM Carrusel', 'UVM B2B', 'IBERO', 'IADA', 'Exponencial B2B'];
+const tarjetaInst = x => { const inst0 = x.inst.split(' y ')[0], c = colorDe(inst0);
+  const pc = x.gens.length ? Math.round(x.gens.reduce((n, g) => n + pctChk(g), 0) / x.gens.length) : 0, okN = x.gens.filter(g => PG.ok[g.id]).length;
+  const pubN = x.run.filter(pubDe).length;
+  return `<button class="pgap2" data-ag="${esc(x.k)}" style="--c:${c}">
+    <div class="pgap2-h">${logoCaja(inst0)}<div class="pgap2-t"><small>Aperturas</small><b>${mesNombre(x.mes).replace(/^./, m => m.toUpperCase())}</b><span>${esc(x.inst)}</span></div>
+      <span class="pgap2-n"><b>${x.gens.length + x.run.length}</b>en gestión</span></div>
+    <div class="pgap3">
+      <div class="pgap3-r ${x.gens.length ? '' : 'vac'}"><span class="pgap3-i n">N</span><div><b>Programas nuevos · ${x.gens.length}</b><small>${x.gens.length ? `Checklist ${pc}% · ${okN} de ${x.gens.length} confirmados` : 'Sin aperturas nuevas'}</small>${x.gens.length ? barra(pc) : ''}</div></div>
+      <div class="pgap3-r ${x.run.length ? '' : 'vac'}"><span class="pgap3-i r">C</span><div><b>Programas corriendo · ${x.run.length}</b><small>${x.run.length ? `${pubN} de ${x.run.length} módulos publicados` : 'Sin módulos por publicar'}</small>${x.run.length ? barra(Math.round(pubN * 100 / x.run.length)) : ''}</div></div>
+    </div></button>`; };
+const filtroInst = x => !PG.fInst || x.inst === PG.fInst;
+function mesesAp() {
+  const m = {};
+  gruposMes().filter(filtroInst).forEach(x => { (m[x.mes] = m[x.mes] || { mes: x.mes, grupos: [] }).grupos.push(x); });
+  return Object.values(m).sort((a, b) => b.mes.localeCompare(a.mes));
+}
+function barraFiltros() {
+  const meses = [...new Set(gruposMes().map(x => x.mes))].sort().reverse();
+  const insts = [...new Set(gruposMes().map(x => x.inst))].sort((a, b) => GRUPOS_INST.indexOf(a) - GRUPOS_INST.indexOf(b));
+  return `<div class="pgfap"><label><span>Mes</span><select class="in" id="pgfm"><option value="">Todos los meses</option>${meses.map(m => `<option value="${m}" ${PG.fMes === m ? 'selected' : ''}>${mesNombre(m).replace(/^./, c => c.toUpperCase())}</option>`).join('')}</select></label>
+    <label><span>Institución</span><select class="in" id="pgfi"><option value="">Todas las instituciones</option>${insts.map(i => `<option ${PG.fInst === i ? 'selected' : ''}>${esc(i)}</option>`).join('')}</select></label>
+    ${PG.fMes || PG.fInst ? '<button class="btn sm" id="pgfx">Quitar filtros</button>' : ''}</div>`;
+}
+function bindFiltros() {
+  const g = id => document.getElementById(id);
+  g('pgfm').onchange = e => { PG.fMes = e.target.value; PG.view = PG.fMes ? 'apem' : 'ape'; PG.apMes = PG.fMes; render(); };
+  g('pgfi').onchange = e => { PG.fInst = e.target.value; render(); };
+  if (g('pgfx')) g('pgfx').onclick = () => { PG.fMes = ''; PG.fInst = ''; PG.view = 'ape'; render(); };
+}
 function renderAperturas() {
-  const gr = gruposMes(), mesHoy = HOY.slice(0, 7);
+  if (PG.fMes) { PG.view = 'apem'; PG.apMes = PG.fMes; return renderMesAp(); }
+  const ms = mesesAp(), mesHoy = HOY.slice(0, 7);
   const sig = (() => { const d = dOf(mesHoy + '-01'); d.setMonth(d.getMonth() + 1); return iso(d).slice(0, 7); })();
-  // Próximos: este mes y el siguiente; más adelante solo si ya hay aperturas nuevas registradas
-  const prox = gr.filter(x => x.mes >= mesHoy && (x.mes <= sig || x.gens.length)).sort((a, b) => a.mes.localeCompare(b.mes) || b.gens.length - a.gens.length || a.inst.localeCompare(b.inst)), pas = gr.filter(x => x.mes < mesHoy);
-  const tarjeta = x => { const inst0 = x.inst.split(' y ')[0], c = colorDe(inst0);
-    const pc = x.gens.length ? Math.round(x.gens.reduce((n, g) => n + pctChk(g), 0) / x.gens.length) : 0, okN = x.gens.filter(g => PG.ok[g.id]).length;
-    const pubN = x.run.filter(pubDe).length;
-    return `<button class="pgap2" data-ag="${esc(x.k)}" style="--c:${c}">
-      <div class="pgap2-h">${logoCaja(inst0)}<div class="pgap2-t"><small>Aperturas</small><b>${mesNombre(x.mes).replace(/^./, m => m.toUpperCase())}</b><span>${esc(x.inst)}</span></div>
-        <span class="pgap2-n"><b>${x.gens.length + x.run.length}</b>en gestión</span></div>
-      <div class="pgap3">
-        <div class="pgap3-r ${x.gens.length ? '' : 'vac'}"><span class="pgap3-i n">N</span><div><b>Programas nuevos · ${x.gens.length}</b><small>${x.gens.length ? `Checklist ${pc}% · ${okN} de ${x.gens.length} confirmados` : 'Sin aperturas nuevas'}</small>${x.gens.length ? barra(pc) : ''}</div></div>
-        <div class="pgap3-r ${x.run.length ? '' : 'vac'}"><span class="pgap3-i r">C</span><div><b>Programas corriendo · ${x.run.length}</b><small>${x.run.length ? `${pubN} de ${x.run.length} módulos publicados` : 'Sin módulos por publicar'}</small>${x.run.length ? barra(Math.round(pubN * 100 / x.run.length)) : ''}</div></div>
-      </div></button>`; };
+  const prox = ms.filter(m => m.mes >= mesHoy && (m.mes <= sig || m.grupos.some(x => x.gens.length))).sort((a, b) => a.mes.localeCompare(b.mes)), pas = ms.filter(m => m.mes < mesHoy);
+  const tarjetaMes = m => { const nuevos = m.grupos.reduce((n, x) => n + x.gens.length, 0), run = m.grupos.reduce((n, x) => n + x.run.length, 0);
+    const gs = m.grupos.slice().sort((a, b) => GRUPOS_INST.indexOf(a.inst) - GRUPOS_INST.indexOf(b.inst));
+    return `<button class="pgmes ${m.mes === mesHoy ? 'hoy' : ''}" data-am="${m.mes}">
+      <div class="pgmes-h"><div><small>${m.mes === mesHoy ? 'Este mes' : m.mes > mesHoy ? 'Próximo' : 'Aperturas'}</small><b>${mesNombre(m.mes).replace(/^./, c => c.toUpperCase())}</b></div><span class="pgmes-n"><b>${nuevos + run}</b>en gestión</span></div>
+      <div class="pgmes-k"><span><b>${nuevos}</b>programas nuevos</span><span><b>${run}</b>módulos corriendo</span></div>
+      <div class="pgmes-l">${gs.map(x => `<div class="pgmes-r" style="--c:${colorDe(x.inst.split(' y ')[0])}"><i></i><span>${esc(x.inst)}</span><em>${x.gens.length ? `${x.gens.length} nuevo${x.gens.length > 1 ? 's' : ''}` : ''}${x.gens.length && x.run.length ? ' · ' : ''}${x.run.length ? `${x.run.length} corriendo` : ''}</em><b>${x.gens.length + x.run.length}</b></div>`).join('')}</div>
+      <span class="pgmes-go">Ver instituciones <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></button>`; };
   document.getElementById('main').innerHTML = `
-    <div class="top"><h1>Aperturas</h1><span class="date"><button class="pgback" id="pgbk">‹ Programas</button> · Por mes e institución: programas nuevos y programas corriendo</span>
+    <div class="top"><h1>Aperturas</h1><span class="date"><button class="pgback" id="pgbk">‹ Programas</button> · Programas nuevos y programas corriendo por mes</span>
       <div class="acts">${pgRO() ? '' : '<button class="btn dark" id="pgape2"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Aperturas del mes</button>'}</div></div>
-    <h3 class="pgsec">Este mes y el siguiente</h3>${prox.length ? `<div class="pgapg2">${prox.map(tarjeta).join('')}</div>` : '<section class="card"><p class="sub">No hay aperturas programadas. Usa "Aperturas del mes" para registrarlas.</p></section>'}
-    <h3 class="pgsec">Meses anteriores</h3><div class="pgapg2">${pas.map(tarjeta).join('')}</div>`;
+    ${barraFiltros()}
+    <p class="sub pgregla">Cada mes reúne las aperturas de finales de ese mes y principios del siguiente: las fechas del 1 al 15 se cuentan en el mes anterior.</p>
+    <h3 class="pgsec">Este mes y el siguiente</h3>${prox.length ? `<div class="pgmesg">${prox.map(tarjetaMes).join('')}</div>` : '<section class="card"><p class="sub">No hay aperturas para este filtro.</p></section>'}
+    ${pas.length ? `<h3 class="pgsec">Meses anteriores</h3><div class="pgmesg">${pas.map(tarjetaMes).join('')}</div>` : ''}`;
   document.getElementById('pgbk').onclick = () => { PG.view = 'home'; render(); };
   if (document.getElementById('pgape2')) document.getElementById('pgape2').onclick = () => aperturaForm();
+  bindFiltros();
+  document.querySelectorAll('[data-am]').forEach(b => b.onclick = () => { PG.apMes = b.dataset.am; PG.view = 'apem'; render(); });
+}
+function renderMesAp() {
+  const mes = PG.apMes || HOY.slice(0, 7);
+  const gs = gruposMes().filter(x => x.mes === mes && filtroInst(x)).sort((a, b) => GRUPOS_INST.indexOf(a.inst) - GRUPOS_INST.indexOf(b.inst));
+  const nuevos = gs.reduce((n, x) => n + x.gens.length, 0), run = gs.reduce((n, x) => n + x.run.length, 0);
+  document.getElementById('main').innerHTML = `
+    <div class="top"><h1>Aperturas ${mesNombre(mes)}</h1><span class="date"><button class="pgback" id="pgbk">‹ Aperturas</button> · ${nuevos} programa(s) nuevo(s) · ${run} módulo(s) corriendo</span>
+      <div class="acts">${pgRO() ? '' : '<button class="btn dark" id="pgape2"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Aperturas del mes</button>'}</div></div>
+    ${barraFiltros()}
+    ${gs.length ? `<div class="pgapg2">${gs.map(tarjetaInst).join('')}</div>` : '<section class="card"><p class="sub">No hay aperturas de esta institución en el mes.</p></section>'}`;
+  document.getElementById('pgbk').onclick = () => { PG.fMes = ''; PG.view = 'ape'; render(); };
+  if (document.getElementById('pgape2')) document.getElementById('pgape2').onclick = () => aperturaForm();
+  bindFiltros();
   document.querySelectorAll('[data-ag]').forEach(b => b.onclick = () => { PG.ag = b.dataset.ag; PG.view = 'apeg'; render(); });
 }
 function renderGrupo() {
@@ -2388,18 +2435,23 @@ function renderGrupo() {
   const nuevos = x.gens.slice().sort((a, b) => a.ap.localeCompare(b.ap) || a.nom.localeCompare(b.nom));
   const run = x.run.slice().sort((a, b) => a.f.localeCompare(b.f) || a.g.nom.localeCompare(b.g.nom));
   document.getElementById('main').innerHTML = `
-    <div class="top"><h1>Aperturas ${mesNombre(x.mes)}</h1><span class="date"><button class="pgback" id="pgbk">‹ Aperturas</button> · ${esc(x.inst)}</span></div>
+    <div class="top"><h1>Aperturas ${mesNombre(x.mes)}</h1><span class="date"><button class="pgback" id="pgbk">‹ ${mesNombre(x.mes).replace(/^./, c => c.toUpperCase())}</button> · ${esc(x.inst)}</span>
+      <div class="acts">${pgRO() || !x.gens.length ? '' : `<button class="btn ${PG.edAp ? 'dark' : ''}" id="pgedap"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>${PG.edAp ? 'Terminar edición' : 'Editar apertura'}</button>`}</div></div>
     <section class="card pgsum" style="--c:${c0}">${logoCaja(inst0, 'big')}<div><small>Programas nuevos · checklist de plataforma</small><b>${x.gens.length ? pc + '%' : '—'}</b>${barra(pc, c0)}</div><div><small>Aperturas confirmadas</small><b>${x.gens.filter(g => PG.ok[g.id]).length} de ${x.gens.length}</b></div><div><small>Módulos publicados</small><b>${pubN} de ${x.run.length}</b></div></section>
     <section class="pgdiv nuevos"><div class="pgdiv-h"><span class="pgap3-i n">N</span><div><h3>Programas nuevos <span>${nuevos.length}</span></h3><p>Abren este mes. Se sube todo el programa a Schoology: los módulos que aún no inician quedan cargados sin publicar. Al terminar, confirma que todo está en plataforma.</p></div></div>
-      ${nuevos.length ? `<div class="pggal">${nuevos.map(g => { const c = pctChk(g), ok = PG.ok[g.id]; return `<button class="pgcard pgg wcov" data-gd="${g.id}" style="--c:${colorDe(g.inst)}">${portada(progDe(g))}<div class="pgc-top"><span class="pgnom">${esc(g.nom)} G${g.gen}${g.mod ? ` · M${g.mod}` : ''}</span><span class="ichip" style="--c:${colorDe(g.inst)}">${g.inst}</span></div>
+      ${PG.edAp && nuevos.length ? '<p class="pghint">Modo edición: corrige las fechas de un programa o quítalo si no corresponde a esta apertura.</p>' : ''}
+      ${nuevos.length ? `<div class="pggal">${nuevos.map(g => { const c = pctChk(g), ok = PG.ok[g.id]; return `<div class="pgcardw">${PG.edAp ? `<div class="pged"><button class="btn sm" data-edf="${g.id}">Editar fechas</button><button class="btn sm pgdel" data-edx="${g.id}">Quitar</button></div>` : ''}<button class="pgcard pgg wcov" data-gd="${g.id}" style="--c:${colorDe(g.inst)}">${portada(progDe(g))}<div class="pgc-top"><span class="pgnom">${esc(g.nom)} G${g.gen}${g.mod ? ` · M${g.mod}` : ''}</span><span class="ichip" style="--c:${colorDe(g.inst)}">${g.inst}</span></div>
         <div class="pgg-b"><div><b class="pgc-n">${esc(g.n)}</b><small>Apertura ${flarga(g.ap)}</small></div>${anillo(c, 58)}</div>
-        <span class="pgst ${ok ? 'ok' : ''}">${ok ? `✓ Todo en plataforma · confirmado ${fs(ok)}` : 'Pendiente confirmar que todo está en plataforma'}</span></button>`; }).join('')}</div>` : '<p class="sub">No hay programas nuevos este mes.</p>'}</section>
+        <span class="pgst ${ok ? 'ok' : ''}">${ok ? `✓ Todo en plataforma · confirmado ${fs(ok)}` : 'Pendiente confirmar que todo está en plataforma'}</span></button></div>`; }).join('')}</div>` : '<p class="sub">No hay programas nuevos este mes.</p>'}</section>
     <section class="pgdiv corr"><div class="pgdiv-h"><span class="pgap3-i r">C</span><div><h3>Programas corriendo <span>${run.length}</span></h3><p>Abrieron en meses anteriores y este mes se publica uno de sus módulos. Programa la publicación en Schoology, confirma que quedó publicado y sube las grabaciones de sus sesiones.</p></div></div>
       ${run.length ? `<div class="pggal">${run.map(r => { const g = r.g, p = pubDe(r), [go, gt] = cuentaGrab(g, r.u), ses = g.ev.filter(e => e.u === r.u && esSesion(e.t) && e.f >= HOY).sort((a, b) => a.f.localeCompare(b.f))[0]; return `<button class="pgcard pgg wcov" data-gdm="${g.id}¦${r.u}" style="--c:${colorDe(g.inst)}">${portada(progDe(g))}<div class="pgc-top"><span class="pgnom">${esc(g.nom)} G${g.gen} · ${esc(r.u)}</span><span class="ichip" style="--c:${colorDe(g.inst)}">${g.inst}</span></div>
         <div class="pgg-b"><div><b class="pgc-n">${esc(r.u.replace(/^M/, 'Módulo '))}${r.mn ? ' · ' + esc(r.mn) : ''}</b><small>${esc(g.n)} · abrió el ${fs(g.ap)}</small></div>${anillo(pctRun(r), 58)}</div>
         <span class="pgst ${p ? 'ok' : r.f <= HOY ? 'bad' : ''}">${p ? `✓ Módulo publicado · ${fs(p)}` : r.f <= HOY ? `Confirmar publicación · era el ${fs(r.f)}` : `Se publica el ${flarga(r.f)}`}</span>
         <div class="pgmeta"><span>Grabaciones <b>${go}/${gt}</b></span><span>${ses ? `Próxima: ${esc(tcorto(ses.t))}${ses.n ? ' ' + ses.n : ''} · ${fs(ses.f)}` : 'Sin sesiones pendientes'}</span></div></button>`; }).join('')}</div>` : '<p class="sub">No hay módulos por publicar este mes.</p>'}</section>`;
-  document.getElementById('pgbk').onclick = () => { PG.view = 'ape'; render(); };
+  document.getElementById('pgbk').onclick = () => { PG.view = 'apem'; PG.apMes = x.mes; PG.edAp = false; render(); };
+  if (document.getElementById('pgedap')) document.getElementById('pgedap').onclick = () => { PG.edAp = !PG.edAp; render(); };
+  document.querySelectorAll('[data-edf]').forEach(b => b.onclick = () => editarFechas(b.dataset.edf));
+  document.querySelectorAll('[data-edx]').forEach(b => b.onclick = () => quitarGen(b.dataset.edx));
   document.querySelectorAll('[data-gd]').forEach(b => b.onclick = () => genDetalle(b.dataset.gd));
   document.querySelectorAll('[data-gdm]').forEach(b => b.onclick = () => { const [id, u] = b.dataset.gdm.split('¦'); modDetalle(id, u); });
 }
@@ -2471,8 +2523,10 @@ function genDetalle(id, foco) {
       <h3 class="sh3">Checklist de plataforma</h3><p class="sub">Marca lo que ya está en Schoology. Las grabaciones se marcan después de cada sesión.</p>
       <div class="pgchk">${acordeon(sec, st, !pgRO(), g.id)}</div>
       <h3 class="sh3">Calendario de la generación</h3><p class="sub">Una columna por ${p.est === 'Bloques' ? 'bloque' : 'módulo'}, con sus fechas de visualización y sesiones.</p>
-      ${calColumnas(g, p, foco)}`, true);
+      ${calColumnas(g, p, foco)}
+      ${pgRO() ? '' : `<div class="sh-f"><button class="btn pgdelb" id="gqx">Quitar de la apertura</button><button class="btn" id="gedf">Editar fechas</button><button class="btn dark" data-close>Listo</button></div>`}`, true);
     const sh = document.getElementById('sheet');
+    if (sh.querySelector('#gedf')) { sh.querySelector('#gedf').onclick = () => editarFechas(g.id); sh.querySelector('#gqx').onclick = () => quitarGen(g.id); }
     const okSet = v => { if (v) { PG.ok[g.id] = HOY; notificar('ok', `Todo en orden en plataforma · ${etiquetaGen(g)}`, `${PERS[S.yo].n} confirmó que el programa está completo en Schoology (apertura ${fs(g.ap)}).`, g.id); } else delete PG.ok[g.id]; confirmar = false; guardarPG(); const y = sh.scrollTop; pinta(); document.getElementById('sheet').scrollTop = y; render(); if (v) toast(`${etiquetaGen(g)}: todo está en plataforma`); };
     const b = id2 => sh.querySelector('#' + id2);
     if (b('gok')) b('gok').onclick = () => { if (cuentaPlat(g)[1] - cuentaPlat(g)[0]) { confirmar = true; const y = sh.scrollTop; pinta(); document.getElementById('sheet').scrollTop = y; } else okSet(true); };
@@ -2643,7 +2697,7 @@ function aperturaForm() {
     const nuevas = [];
     const armar = (id, pr, gen, mod) => { const p = CATP.find(x => x.id === id); const ev = [{ t: 'Apertura del programa', f: pr.ap, h: null, u: mod ? 'M' + mod : null, n: null }];
       pr.filas.forEach(f => { if (f.vis) ev.push({ t: 'Visualización en plataforma', f: f.vis, h: null, u: f.u, n: null, mn: f.nom }); f.ses.forEach(s => { if (s.f) ev.push({ t: s.t, f: s.f, h: s.h || null, u: f.u, n: s.n, mn: f.nom }); }); });
-      const g = { pid: id, nom: p.nom, gen, mod: mod || null, inst: p.inst, ap: pr.ap, ev, mods: [], id: `${id}-g${gen}${mod ? '-m' + mod : ''}`, n: p.n, mes: mesDe(pr.ap), nueva: true };
+      const g = { pid: id, nom: p.nom, gen, mod: mod || null, inst: p.inst, ap: pr.ap, ev, mods: [], id: `${id}-g${gen}${mod ? '-m' + mod : ''}`, n: p.n, mes: W.mes, nueva: true };
       const i = GENS.findIndex(x => x.id === g.id); if (i >= 0) GENS[i] = g; else GENS.push(g); PG.chk[g.id] = PG.chk[g.id] || {}; nuevas.push(g); };
     W.sel.forEach(id => { if (esCarr(id)) { const c = W.carr[id]; armar(id, c.prop, c.gen, c.mod); } else armar(id, W.norm[id], W.norm[id].gen); });
     notificar('ap', `Aperturas de ${mesNombre(W.mes)} registradas`, `${PERS[S.yo].n} dio de alta ${nuevas.length} apertura(s): ${nuevas.map(etiquetaGen).join(', ')}.`, nuevas[0].id, null, { gens: nuevas.map(g => g.id), mes: W.mes });
@@ -2827,6 +2881,43 @@ function correoAperturas(n) {
         <p>El calendario de cada generación ya está en el calendario general. Recibirás otro aviso cuando se confirme que todo está en orden en Schoology y cada vez que se suba una grabación.</p>
         <p class="pgmail-f">Correo informativo, no requiere respuesta.</p></div></div>
     <div class="sh-f"><button class="btn dark" data-close>Entendido</button></div>`, true);
+}
+
+// ---------- Editar una apertura: fechas o quitar un programa ----------
+function pgBorrarGen(g) { } // en producción también se borra de la base
+function quitarGen(id) {
+  const g = GENS.find(x => x.id === id); if (!g) return;
+  openSheet(`<div class="sh-h"><h2>Quitar de la apertura</h2>${X}</div>
+    <p>Vas a quitar <b>${esc(etiquetaGen(g))}</b> · ${esc(g.n)} (apertura ${flarga(g.ap)}) de las aperturas de ${mesNombre(g.mes)}.</p>
+    <p class="sub">Se borran también su calendario y su checklist de plataforma. Esta acción no se puede deshacer.</p>
+    <div class="sh-f"><button class="btn" data-close>Cancelar</button><button class="btn pgdelb" id="qgok">Sí, quitar programa</button></div>`);
+  document.getElementById('qgok').onclick = () => {
+    const i = GENS.findIndex(x => x.id === id); if (i >= 0) GENS.splice(i, 1);
+    delete PG.chk[id]; delete PG.ok[id]; Object.keys(PG.pub).filter(k => k.startsWith(id + '|')).forEach(k => delete PG.pub[k]);
+    pgBorrarGen(g); guardarPG(); closeSheet(); toast(`${etiquetaGen(g)} se quitó de la apertura`); render();
+  };
+}
+function editarFechas(id) {
+  const g = GENS.find(x => x.id === id); if (!g) return;
+  const evs = g.ev.map((e, i) => ({ ...e, i })).sort((a, b) => (a.u || '').localeCompare(b.u || '', 'es', { numeric: true }) || (a.f || '').localeCompare(b.f || ''));
+  const porU = {}; evs.forEach(e => { (porU[e.u || '·'] = porU[e.u || '·'] || []).push(e); });
+  openSheet(`<div class="sh-h"><h2>Editar fechas</h2><span class="sub">${esc(etiquetaGen(g))} · ${esc(g.n)}</span>${X}</div>
+    <div class="fg"><label class="f"><span>Fecha de apertura</span><input class="in" type="date" id="efap" value="${g.ap}"></label>
+      <div class="f"><span>Mes de apertura</span><div class="ro" id="efmes">${mesNombre(mesAp(g.ap)).replace(/^./, c => c.toUpperCase())}</div></div></div>
+    ${Object.entries(porU).map(([u, l]) => `<h3 class="sh3">${u === '·' ? 'Fechas generales' : esc(u.replace(/^M/, 'Módulo '))}</h3>
+      <div class="pgefl">${l.map(e => `<label class="pgef" style="--c:${tcol(e.t)}"><span>${esc(e.t)}${e.n ? ' ' + e.n : ''}</span><input class="in" type="date" data-ef="${e.i}" value="${e.f || ''}"><input class="in" type="time" data-eh="${e.i}" value="${e.h || ''}"></label>`).join('')}</div>`).join('')}
+    <div class="sh-f"><button class="btn" data-close>Cancelar</button><button class="btn dark" id="efok">Guardar fechas</button></div>`, true);
+  const ap = document.getElementById('efap');
+  ap.oninput = () => { document.getElementById('efmes').textContent = mesNombre(mesAp(ap.value) || g.mes).replace(/^./, c => c.toUpperCase()); };
+  document.getElementById('efok').onclick = () => {
+    if (!ap.value) { toast('Escribe la fecha de apertura.'); return; }
+    const antes = g.ap; g.ap = ap.value; g.mes = mesAp(g.ap);
+    document.querySelectorAll('[data-ef]').forEach(x => { const e = g.ev[+x.dataset.ef]; e.f = x.value || e.f; });
+    document.querySelectorAll('[data-eh]').forEach(x => { const e = g.ev[+x.dataset.eh]; e.h = x.value || ''; });
+    const evAp = g.ev.find(e => e.t === 'Apertura del programa'); if (evAp && evAp.f === antes) evAp.f = g.ap;
+    guardarPG(); closeSheet(); toast('Fechas actualizadas. El calendario general ya muestra los cambios.');
+    if (PG.view === 'apeg') { const k = `${g.mes}|${grupoInst(g.inst)}`; PG.ag = k; } render();
+  };
 }
 
 /* =====================================================================
@@ -3026,6 +3117,150 @@ PERMS.push(['Cuenta en los indicadores principales', 0, 1, 1, 1, 0, 0, 0]);
 
 
 /* =====================================================================
+   PROYECTOS DE PROGRAMA: "Programa en desarrollo" y "Programa en actualización"
+   Módulos por proyecto, actividades por módulo, cronograma con pestañas
+   y recuadro de programas en Inicio (Académico y administradoras)
+   ===================================================================== */
+const TIPOS_PRG = ['Programa en desarrollo', 'Programa en actualización'];
+const esProgP = p => !!p && TIPOS_PRG.includes(p.tipo);
+const puedeCrearProy = k => !!PERS[k] && !PERS[k].off && (PERS[k].admin || (PERS[k].tipo === 'Usuario' && !PERS[k].gestion && !PERS[k].ext));
+TIPOS_PRG.forEach(t => { if (!TIPOS.includes(t)) TIPOS.push(t); });
+if (typeof TIPOS5 !== 'undefined') TIPOS_PRG.forEach(t => { if (!TIPOS5.includes(t)) TIPOS5.splice(TIPOS5.indexOf('Actividades individuales'), 0, t); });
+Object.assign(TCOL, { 'Programa en desarrollo': '#B83280', 'Programa en actualización': '#D99A12' });
+['#6B2C91', '#C8102E'].forEach(c => { if (!PAL.includes(c)) PAL.push(c); });
+PERMS.forEach(r => { if (/^Crear proyectos/.test(r[0])) r[4] = 0; });
+const PM = { tab: {} };
+const modsDe = p => (p && p.mods) || [];
+const actsMod = (p, i) => A.filter(a => a.p === p.id && a.mod === i);
+const modEntregado = (p, i) => p.est === 'Terminado' || (() => { const xs = actsMod(p, i); return xs.length > 0 && xs.every(a => a.st === 'Terminado'); })();
+const mtag = (p, i) => i == null || !modsDe(p)[i] ? '' : `<span class="mtag" title="${esc(modsDe(p)[i])}">M${i + 1}</span>`;
+
+// ---------- formulario de proyecto: módulos ----------
+const _proyectoForm0 = proyectoForm;
+proyectoForm = function (p) {
+  _proyectoForm0(p);
+  const ft = document.getElementById('ft'), fa = document.getElementById('fa'); if (!ft || !fa) return;
+  let mods = p && p.mods ? [...p.mods] : [];
+  fa.closest('label').insertAdjacentHTML('afterend', '<div class="f full pmods" id="pmods"></div>');
+  const box = document.getElementById('pmods');
+  const leer = () => box.querySelectorAll('[data-mn]').forEach(x => { mods[+x.dataset.mn] = x.value; });
+  const pinta = () => {
+    if (!TIPOS_PRG.includes(ft.value)) { box.hidden = true; box.innerHTML = ''; return; }
+    box.hidden = false;
+    box.innerHTML = `<div class="pmods-h"><span>Número de módulos por ${ft.value === 'Programa en desarrollo' ? 'desarrollar' : 'actualizar'}</span><div class="pmods-n"><button type="button" class="ib" id="pmm" aria-label="Quitar módulo">−</button><input class="in" type="number" min="1" max="20" id="pmnum" value="${mods.length || ''}" placeholder="0"><button type="button" class="ib" id="pmp" aria-label="Agregar módulo">+</button></div></div>
+      ${mods.length ? `<div class="pmods-l">${mods.map((m, i) => `<label class="pmods-r"><span>Módulo ${i + 1}</span><input class="in" data-mn="${i}" value="${esc(m)}" placeholder="Nombre del módulo ${i + 1}"></label>`).join('')}</div>` : '<p class="sub">Indica cuántos módulos tiene el programa para escribir el nombre de cada uno.</p>'}`;
+    const setN = n => { leer(); n = Math.max(0, Math.min(20, n || 0)); mods = Array.from({ length: n }, (_, i) => mods[i] || ''); pinta(); const l = box.querySelectorAll('[data-mn]'); if (l.length) l[l.length - 1].focus(); };
+    box.querySelector('#pmnum').onchange = e => setN(+e.target.value);
+    box.querySelector('#pmm').onclick = () => setN(mods.length - 1);
+    box.querySelector('#pmp').onclick = () => setN(mods.length + 1);
+  };
+  ft.addEventListener('change', () => { leer(); pinta(); });
+  pinta();
+  const ok = document.getElementById('fok'), orig = ok.onclick;
+  ok.onclick = () => {
+    leer();
+    const esP = TIPOS_PRG.includes(ft.value);
+    if (esP && !mods.length) { toast('Indica el número de módulos del programa.'); return; }
+    if (esP && mods.some(m => !m.trim())) { toast('Escribe el nombre de cada módulo.'); return; }
+    // Los módulos se asignan antes de guardar para que viajen con el proyecto
+    const val = esP ? mods.map(m => m.trim()) : null, push0 = PROY.push;
+    if (p) p.mods = val; else PROY.push = function (...xs) { xs.forEach(x => { x.mods = val; }); return push0.apply(this, xs); };
+    try { orig(); } finally { PROY.push = push0; }
+    render(); if (p && document.getElementById('sheet').classList.contains('on')) proyecto(p.id);
+  };
+};
+
+// ---------- formulario de actividad: módulo ----------
+const _actividadForm0 = actividadForm;
+actividadForm = function (p) {
+  _actividadForm0(p);
+  if (!esProgP(p) || !modsDe(p).length) return;
+  const at = document.getElementById('at'); if (!at) return;
+  const def = PM.tab[p.id] != null && PM.tab[p.id] !== 'all' ? +PM.tab[p.id] : '';
+  at.closest('label').insertAdjacentHTML('afterend', `<label class="f full"><span>Módulo al que corresponde</span><select class="in" id="amod"><option value="">Selecciona el módulo</option>${modsDe(p).map((m, i) => `<option value="${i}" ${def === i ? 'selected' : ''}>Módulo ${i + 1} · ${esc(m)}</option>`).join('')}</select></label>`);
+  const ok = document.getElementById('aok'), orig = ok.onclick;
+  ok.onclick = () => {
+    const v = document.getElementById('amod').value;
+    if (v === '') { toast('Selecciona el módulo al que corresponde la actividad.'); return; }
+    const push0 = A.push; A.push = function (...xs) { xs.forEach(x => { x.mod = +v; }); return push0.apply(this, xs); };
+    try { orig(); } finally { A.push = push0; }
+    proyecto(p.id);
+  };
+};
+function pmGuardarModAct(a) { guardar(() => q(SB.from('actividades').update({ modulo: a.mod }).eq('id', a.id)), 'Módulo actualizado'); }
+
+// ---------- detalle de actividad: módulo ----------
+const _actividad0 = actividad;
+actividad = function (id) {
+  _actividad0(id);
+  const a = A.find(x => x.id === id), p = a && PROY.find(x => x.id === a.p); if (!a || !esProgP(p) || !modsDe(p).length) return;
+  const h = document.querySelector('#sheet .ptitle'); if (!h) return;
+  const puede = PERS[S.yo].admin || (typeof gestiona === 'function' && gestiona(p)) || a.r === S.yo;
+  h.insertAdjacentHTML('afterend', `<div class="amodr">${puede ? `<label><span>Módulo</span><select class="in" id="amodx">${modsDe(p).map((m, i) => `<option value="${i}" ${a.mod === i ? 'selected' : ''}>Módulo ${i + 1} · ${esc(m)}</option>`).join('')}</select></label>` : `<span class="mtag big">Módulo ${(a.mod ?? 0) + 1} · ${esc(modsDe(p)[a.mod] || '')}</span>`}</div>`);
+  const s = document.getElementById('amodx'); if (s) s.onchange = () => { a.mod = +s.value; pmGuardarModAct(a); toast(`La actividad ahora corresponde al módulo ${a.mod + 1}`); render(); };
+};
+
+// ---------- detalle de proyecto: módulos, pestañas del cronograma y etiquetas ----------
+const _proyecto0 = proyecto;
+proyecto = function (id) {
+  _proyecto0(id);
+  const p = PROY.find(x => x.id === id); if (!esProgP(p) || !modsDe(p).length) return;
+  const sh = document.getElementById('sheet'); if (!sh) return;
+  const mods = modsDe(p), xs = A.filter(a => a.p === id).sort(ordMan), ent = mods.filter((_, i) => modEntregado(p, i)).length;
+  // Resumen de módulos
+  const adv = sh.querySelector('.adv');
+  if (adv) adv.insertAdjacentHTML('afterend', `<div class="pmsum"><div class="pmsum-h"><b>Módulos</b><span>${ent} de ${mods.length} entregados</span></div>
+    <div class="pmsum-l">${mods.map((m, i) => { const ys = actsMod(p, i), t = ys.filter(a => a.st === 'Terminado').length, ok = modEntregado(p, i); return `<button class="pmsum-r ${ok ? 'ok' : ''}" data-pmt="${i}" style="--c:${p.c}"><span class="mtag">M${i + 1}</span><span class="t"><b>${esc(m)}</b><small>${ys.length ? `${t} de ${ys.length} actividades` : 'Sin actividades'}</small></span><span class="pmsum-b"><i style="width:${ys.length ? t * 100 / ys.length : 0}%"></i></span><em>${ok ? '✓ Entregado' : ''}</em></button>`; }).join('')}</div></div>`);
+  // Cronograma con pestañas por módulo
+  const hdr = [...sh.querySelectorAll('.sh3.row')].find(x => /Cronograma general/.test(x.textContent));
+  const cont = hdr && hdr.nextElementSibling;
+  const pintaG = () => {
+    const tab = PM.tab[id] ?? 'all', ys = tab === 'all' ? xs : tab === 'sin' ? xs.filter(a => a.mod == null) : xs.filter(a => a.mod === +tab);
+    const sinMod = xs.some(a => a.mod == null);
+    const w = document.createElement('div'); w.className = 'pmgw';
+    w.innerHTML = `<div class="pmtabs" role="tablist"><button role="tab" class="${tab === 'all' ? 'on' : ''}" data-tab="all">Todos <em>${xs.length}</em></button>${mods.map((m, i) => `<button role="tab" class="${String(tab) === String(i) ? 'on' : ''}" data-tab="${i}" title="${esc(m)}">M${i + 1} · ${esc(m.length > 22 ? m.slice(0, 21) + '…' : m)} <em>${actsMod(p, i).length}</em></button>`).join('')}${sinMod ? `<button role="tab" class="${tab === 'sin' ? 'on' : ''}" data-tab="sin">Sin módulo <em>${xs.filter(a => a.mod == null).length}</em></button>` : ''}</div>
+      ${tab !== 'all' && tab !== 'sin' ? `<p class="sub pmtabd">Módulo ${+tab + 1} · ${esc(mods[+tab])}${modEntregado(p, +tab) ? ' · entregado' : ''}</p>` : ''}${gantt(p, ys)}`;
+    const ord = [...ys].sort(ordMan);
+    w.querySelectorAll('.gr').forEach((r, i) => { const a = ord[i], b = r.querySelector('.gl b'); if (a && b && a.mod != null) b.insertAdjacentHTML('beforebegin', mtag(p, a.mod)); });
+    const prev = sh.querySelector('.pmgw'); if (prev) prev.replaceWith(w); else cont.replaceWith(w);
+    w.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { PM.tab[id] = b.dataset.tab; pintaG(); });
+  };
+  if (cont) pintaG();
+  sh.querySelectorAll('[data-pmt]').forEach(b => b.onclick = () => { PM.tab[id] = b.dataset.pmt; pintaG(); const w = sh.querySelector('.pmgw'); if (w) w.scrollIntoView({ block: 'start', behavior: 'smooth' }); });
+  // Etiqueta de módulo en las tarjetas de actividades
+  sh.querySelectorAll('[data-ver], [data-ord]').forEach(el => { const a = A.find(x => x.id === (el.dataset.ver || el.dataset.ord)); if (!a || a.mod == null) return; const t = el.querySelector('.kt, .ot, b'); if (t && !el.querySelector('.mtag')) t.insertAdjacentHTML('beforebegin', mtag(p, a.mod)); });
+};
+
+// ---------- recuadro de programas en Inicio ----------
+function cajaProgramas() {
+  const ps = PROY.filter(esProgP), dev = ps.filter(p => p.tipo === TIPOS_PRG[0]), act = ps.filter(p => p.tipo === TIPOS_PRG[1]);
+  const nm = l => l.reduce((n, p) => n + modsDe(p).length, 0);
+  const entregados = ps.reduce((n, p) => n + modsDe(p).filter((_, i) => modEntregado(p, i)).length, 0);
+  const tile = (cls, ico, t, l) => `<div class="pq-t ${cls}"><div class="pq-th"><span class="pq-i">${ico}</span><b>${t}</b></div>
+    <div class="pq-n"><div><strong>${l.length}</strong><small>Programas</small></div><div><strong>${nm(l)}</strong><small>Módulos</small></div></div></div>`;
+  return `<section class="pqcard"><div class="pq-h"><small>Programas académicos</small><h3>Programas en desarrollo y actualización</h3></div>
+    <div class="pq-g"><div class="pq-tot"><strong>${ps.length}</strong><span>Programas generales</span></div>
+      ${tile('d', '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>', 'Programas en desarrollo', dev)}
+      ${tile('a', '<svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>', 'Programas en actualización', act)}</div>
+    <div class="pq-f"><span>Módulos entregados por I&amp;D</span><strong>${entregados}</strong></div></section>`;
+}
+const bindCaja = () => { };
+const _renderInicio2 = renderInicio;
+renderInicio = function () {
+  _renderInicio2();
+  if (!PERS[S.yo].admin) return;
+  const band = document.querySelector('#main > .band'); if (!band) return;
+  band.insertAdjacentHTML('afterend', cajaProgramas()); bindCaja();
+};
+const _renderAcInicio2 = renderAcInicio;
+renderAcInicio = function () {
+  _renderAcInicio2();
+  if (!esAcad(S.yo)) return;
+  const ref = document.querySelector('#main > .solc') || document.querySelector('#main > .band'); if (!ref) return;
+  ref.insertAdjacentHTML('afterend', cajaProgramas()); bindCaja();
+};
+
+/* =====================================================================
    PROGRAMAS · conexión con Supabase (producción)
    Tablas: prg_catalogo, prg_generaciones, prg_estado, prg_feed, prg_ajustes, solicitudes
    ===================================================================== */
@@ -3062,7 +3297,7 @@ async function cargarPRG() {
   vaciar(CATP); vaciar(GENS); vaciar(PG.chk); vaciar(PG.ok); vaciar(PG.pub); PG.feed.length = 0;
   vaciar(SNAP.cat); vaciar(SNAP.gen); vaciar(SNAP.est);
   cat.sort((a, b) => a.nom.localeCompare(b.nom)).forEach(r => { CATP.push(r.data); SNAP.cat[r.data.id] = JSON.stringify(r.data); });
-  gens.forEach(r => { GENS.push(r.data); SNAP.gen[r.data.id] = JSON.stringify(r.data); });
+  gens.forEach(r => { r.data.mes = mesAp(r.data.ap); GENS.push(r.data); SNAP.gen[r.data.id] = JSON.stringify(r.data); });
   GENS.sort((a, b) => (a.ap || '').localeCompare(b.ap || '') || a.nom.localeCompare(b.nom));
   est.forEach(r => { if (r.chk && Object.keys(r.chk).length) PG.chk[r.gen_id] = r.chk; if (r.ok) PG.ok[r.gen_id] = r.ok; Object.entries(r.pub || {}).forEach(([u, v]) => { PG.pub[`${r.gen_id}|${u}`] = v; }); });
   GENS.forEach(g => { SNAP.est[g.id] = JSON.stringify(estRow(g.id)); });
@@ -3151,6 +3386,12 @@ ${gens.map(g => `<tr><td style="${td}"><b>${esc(g.nom)}</b><div style="font-size
 }
 NTIP.push(['sch', 'Avisos diarios de Schoology: aperturas, módulos por publicar, sesiones del día y grabaciones pendientes', 'Usuario Gestión']);
 if (!CFG.notif.sch) CFG.notif.sch = [true, true];
+
+// Quitar un programa de una apertura: se borra su generación y su checklist
+pgBorrarGen = function (g) {
+  delete SNAP.gen[g.id]; delete SNAP.est[g.id];
+  guardar(async () => { await q(SB.from('prg_estado').delete().eq('gen_id', g.id)); await q(SB.from('prg_generaciones').delete().eq('id', g.id)); });
+};
 
 iniciar();
 })();
