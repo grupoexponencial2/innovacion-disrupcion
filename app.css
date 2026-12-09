@@ -1573,12 +1573,12 @@ body.m .pgband .kp{grid-template-columns:repeat(2,minmax(0,1fr))!important}
 
 /* ===== portadas ===== */
 .pgcov{position:relative;display:grid;place-items:center;aspect-ratio:16/7;border-radius:14px;overflow:hidden;background:linear-gradient(140deg,var(--c),color-mix(in srgb,var(--c) 58%,#000))}
-.pgcov.has{background:#fff;border:1px solid var(--line)}
-.pgcov.has img{width:100%;height:100%;object-fit:contain;padding:10px}
+.pgcov.has{background:#fff;border:0}
+.pgcov.has img{width:100%;height:100%;object-fit:cover;padding:0;display:block}
 .pgcov-n{font-weight:800;font-size:26px;letter-spacing:.02em;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.2)}
 .pgcov-m{position:absolute;right:10px;bottom:8px;font-size:10.5px;font-weight:800;color:rgba(255,255,255,.85)}
 .pgcov-lg{position:absolute;right:8px;bottom:8px;height:26px;max-width:40%;object-fit:contain;background:#fff;border-radius:7px;padding:3px 6px}
-.pgcov.mini{width:46px;aspect-ratio:1;border-radius:10px;flex:none}.pgcov.mini .pgcov-n{font-size:10px}.pgcov.mini .pgcov-m,.pgcov.mini .pgcov-lg{display:none}.pgcov.mini.has img{padding:3px}
+.pgcov.mini{width:46px;aspect-ratio:1;border-radius:10px;flex:none}.pgcov.mini .pgcov-n{font-size:10px}.pgcov.mini .pgcov-m,.pgcov.mini .pgcov-lg{display:none}.pgcov.mini.has img{padding:0}
 .pgcov.big{width:100%;max-width:300px;aspect-ratio:16/8}
 .pgcard.wcov{padding-top:12px}
 .pgtn{display:flex;align-items:center;gap:10px}

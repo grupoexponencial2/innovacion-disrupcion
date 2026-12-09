@@ -2327,7 +2327,7 @@ function programaDetalle(id) {
   if (pgRO()) { document.querySelectorAll('[data-gd]').forEach(b => b.onclick = () => genDetalle(b.dataset.gd)); return; }
   document.getElementById('pged').onclick = () => pgProgramaForm(p);
   document.getElementById('pgedck').onclick = () => checklistEditor(p.id);
-  document.getElementById('pgcovf').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { IMG.cov[p.id] = await leerImagen(f); if (guardarIMG()) toast('Portada actualizada'); else delete IMG.cov[p.id]; } catch (er) { toast('No se pudo leer la imagen.'); } programaDetalle(id); render(); };
+  document.getElementById('pgcovf').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { IMG.cov[p.id] = await leerImagen(f, 1100); if (guardarIMG()) toast('Portada actualizada'); else delete IMG.cov[p.id]; } catch (er) { toast('No se pudo leer la imagen.'); } programaDetalle(id); render(); };
   if (document.getElementById('pgcovx')) document.getElementById('pgcovx').onclick = () => { delete IMG.cov[p.id]; guardarIMG(); toast('Portada eliminada'); programaDetalle(id); render(); };
   document.querySelectorAll('[data-gd]').forEach(b => b.onclick = () => genDetalle(b.dataset.gd));
   document.querySelectorAll('#sheet .pgacc').forEach(d => d.ontoggle = () => { PG.abiertas[`cat${id}|${d.dataset.acc}`] = d.open; });
@@ -2615,7 +2615,7 @@ function pgProgramaForm(base) {
     on('[data-sx]', b => { P.ses.splice(+b.dataset.sx, 1); });
     on('#wsadd', () => { P.ses.push({ t: '', n: 1 }); });
     on('[data-ue]', b => { usarEst = b.dataset.ue === '1'; });
-    const wc = sh.querySelector('#wcov'); if (wc) wc.onchange = async e => { leer(); const f = e.target.files[0]; if (f) { try { cov = await leerImagen(f); } catch (er) { toast('No se pudo leer la imagen.'); } } pinta(); };
+    const wc = sh.querySelector('#wcov'); if (wc) wc.onchange = async e => { leer(); const f = e.target.files[0]; if (f) { try { cov = await leerImagen(f, 1100); } catch (er) { toast('No se pudo leer la imagen.'); } } pinta(); };
     on('#wcovx', () => { cov = null; });
     const wnum = sh.querySelector('#wnum'); if (wnum) wnum.onchange = () => { leer(); ajUnits(wnum.value); pinta(); };
     if (paso === 6) enlazarEditor(sh, M, abiertos, () => { const y = document.getElementById('sheet').scrollTop; pinta(); document.getElementById('sheet').scrollTop = y; });
