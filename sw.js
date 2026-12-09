@@ -1,5 +1,5 @@
 // Innovación & Disrupción · service worker (app instalable y notificaciones)
-const VERSION = 'id-v1.7.1';
+const VERSION = 'id-v1.7.2';
 const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'config.js', 'manifest.webmanifest', 'icono-v2-192.png', 'icono-v2-512.png', 'favicon-v2.png', 'apple-touch-icon-v2.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

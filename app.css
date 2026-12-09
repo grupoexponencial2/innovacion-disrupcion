@@ -1560,7 +1560,7 @@ body.m .pgband .kp{grid-template-columns:repeat(2,minmax(0,1fr))!important}
 .pgt-art{position:relative;height:190px;z-index:1}
 .pgt-card{position:absolute;width:62%;aspect-ratio:4/3;border-radius:16px;background:#fff;box-shadow:0 18px 30px -16px rgba(0,0,0,.45);overflow:hidden;display:flex;flex-direction:column;padding:0 0 10px;color:#1E2B22}
 .pgt-card em{display:grid;place-items:center;height:52%;font-style:normal;font-weight:800;font-size:18px;color:#fff;background:linear-gradient(140deg,var(--c),color-mix(in srgb,var(--c) 60%,#000))}
-.pgt-card img{height:52%;width:100%;object-fit:contain;background:#fff;padding:8px;border-bottom:4px solid var(--c)}
+.pgt-card img{height:52%;width:100%;object-fit:cover;background:#fff;padding:0;display:block;border-bottom:4px solid var(--c)}
 .pgt-card small{font-size:10.5px;font-weight:800;color:var(--c);padding:8px 10px 4px}
 .pgt-card i{display:block;height:6px;border-radius:9px;background:#E8EFE6;margin:3px 10px 0}.pgt-card i+i{width:55%}
 .pgt-card.k0{right:30%;top:22px;transform:rotate(-8deg)}
