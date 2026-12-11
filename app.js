@@ -3393,5 +3393,49 @@ pgBorrarGen = function (g) {
   guardar(async () => { await q(SB.from('prg_estado').delete().eq('gen_id', g.id)); await q(SB.from('prg_generaciones').delete().eq('id', g.id)); });
 };
 
+// ---------- v1.7.3 · Movimientos del día (bitácora de cambios registrada por la base) ----------
+const MOV = []; let MOV_OK = false;
+async function cargarMovs() {
+  try {
+    const { data, error } = await SB.from('movimientos').select('*').gte('fecha', add(HOY, -45)).order('ts');
+    if (error) throw error;
+    MOV.length = 0; (data || []).forEach(m => MOV.push(m)); MOV_OK = true;
+  } catch (e) { MOV_OK = false; }
+}
+const _cargarMov0 = cargar;
+cargar = async function () { await _cargarMov0(); await cargarMovs(); };
+
+Object.assign(EVI, { apr: ['✓', '#8C2341'], alta: ['+', '#14394D'], ent: ['↑', '#2A9D8F'] });
+const _evd0 = eventosDelDia;
+eventosDelDia = function (k, f) {
+  const base = _evd0(k, f);
+  if (!MOV_OK) return base;
+  const nom = id => (PERS[id] ? PERS[id].n.split(' ')[0] : '');
+  const det = m => { if (m.individual_id) return 'Actividad individual'; const a = A.find(x => x.id === m.actividad_id); return a ? pj(a.p).n : ''; };
+  const ev = [], con = new Set();
+  MOV.filter(m => m.fecha === f && (m.perfil_id === k || m.responsable === k)).forEach(m => {
+    const t = m.titulo || '', yo = m.perfil_id === k, mia = m.responsable === k, d = det(m);
+    if (m.actividad_id) con.add(m.actividad_id);
+    if (m.individual_id && base.some(e => e[0] === 'ind' && e[1].includes(`"${t}"`))) return;
+    if (m.tipo === 'alta') { if (yo) ev.push(['alta', `Registró la actividad "${t}"`, d]); return; }
+    if (m.tipo === 'entregable') { if (yo) ev.push(['ent', `Actualizó el entregable de "${t}"`, d]); return; }
+    if (m.a === 'En progreso' && mia) ev.push(['prog', `Inició "${t}"`, d]);
+    else if (m.a === 'Necesita revisión' && mia) ev.push(['rev', `Envió a revisión "${t}"`, d]);
+    else if (m.a === 'Terminado') {
+      if (yo && mia) ev.push(['ok', `Terminó "${t}"`, d]);
+      else if (mia) ev.push(['ok', `Le aprobaron "${t}"`, d]);
+      else if (yo) ev.push(['apr', `Aprobó "${t}" de ${nom(m.responsable)}`, d]);
+    } else if (m.a === 'Requiere ajustes' && yo && !mia) ev.push(['apr', `Pidió ajustes en "${t}" a ${nom(m.responsable)}`, d]);
+    else if (yo && mia && m.de) ev.push(['prog', `Cambió "${t}" a ${m.a}`, d]);
+  });
+  // De la versión anterior se conservan ajustes, individuales, innovación, iniciativas y avances sin movimiento registrado
+  const yaEsta = e => [...con].some(id => { const a = A.find(x => x.id === id); return a && e[1].includes(`"${a.t}"`); });
+  const resto = base.filter(e => e[0] !== 'rev' && !((e[0] === 'ok' || e[0] === 'prog') && yaEsta(e)));
+  const vistos = new Set();
+  return [...ev, ...resto].filter(e => { const key = e[0] + e[1]; if (vistos.has(key)) return false; vistos.add(key); return true; });
+};
+const _cierreDia0 = cierreDia;
+cierreDia = async function () { await cargarMovs(); _cierreDia0(); };
+
 iniciar();
 })();
