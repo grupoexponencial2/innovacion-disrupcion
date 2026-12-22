@@ -1586,14 +1586,14 @@ function render() {
   document.getElementById('navRev').style.display = ext || esGes(S.yo) ? '' : 'none';
   document.getElementById('navRev').classList.toggle('on', S.view === 'rev');
   document.getElementById('navProy').childNodes.forEach(n => { if (n.nodeType === 3 && n.textContent.trim()) n.textContent = ext || esGes(S.yo) ? 'Mis proyectos' : 'Proyectos'; });
-  if (['prog', 'imp', 'eq', 'dash'].includes(S.view) && !PERS[S.yo].admin && !(S.view === 'prog' && (esCoordSch(S.yo) || esGes(S.yo) || esAcad(S.yo)))) S.view = 'ini';
+  if (['prog', 'imp', 'eq', 'dash'].includes(S.view) && !PERS[S.yo].admin && !(S.view === 'prog' && (esCoordSch(S.yo) || esGes(S.yo) || esAcad(S.yo) || esID(S.yo)))) S.view = 'ini';
   document.getElementById('navDash').style.display = PERS[S.yo].admin ? '' : 'none';
   document.getElementById('navDash').classList.toggle('on', S.view === 'dash');
   document.getElementById('navEq').style.display = PERS[S.yo].admin ? '' : 'none';
   document.getElementById('navEq').classList.toggle('on', S.view === 'eq');
   document.getElementById('navImp').style.display = PERS[S.yo].admin ? '' : 'none';
   document.getElementById('navImp').classList.toggle('on', S.view === 'imp');
-  document.getElementById('navProg').style.display = PERS[S.yo].admin || esCoordSch(S.yo) || esGes(S.yo) || esAcad(S.yo) ? '' : 'none';
+  document.getElementById('navProg').style.display = PERS[S.yo].admin || esCoordSch(S.yo) || esGes(S.yo) || esAcad(S.yo) || esID(S.yo) ? '' : 'none';
   document.getElementById('navProg').classList.toggle('on', S.view === 'prog');
   document.getElementById('navIni').classList.toggle('on', S.view === 'ini');
   document.getElementById('navProy').classList.toggle('on', S.view === 'proy');
@@ -1962,7 +1962,7 @@ function borrarProyecto(p) {
   };
 }
 
-/* ===== v1.7 · Programas, Gestión, Académico, solicitudes y programas como proyecto ===== */
+/* ===== v1.8 · Programas, Gestión, Académico, solicitudes, programas como proyecto y plantilla de profesores ===== */
 /* =====================================================================
    PROGRAMAS · catálogo, aperturas por generación, calendario general y
    checklist de plataforma (Schoology). Datos iniciales: estimador ideal
@@ -1990,7 +1990,7 @@ const ESTRUCT = ['Módulos', 'Bloques', 'Sesiones'];
 const SES_TIPOS = ['Sesión plenaria', 'Sesión de seguimiento', 'Sesión informativa', 'Sesión de mentoría', 'Sesión de benchmarking'];
 const esSesion = t => !['Apertura del programa', 'Visualización en plataforma'].includes(t);
 const grupoInst = i => i === 'UVM B2C' || i === 'UVM Carrusel' ? 'UVM B2C y UVM Carrusel' : i;
-const pgRO = () => !!(PERS[S.yo] && PERS[S.yo].ext);
+const pgRO = () => { const u = PERS[S.yo]; if (!u || u.ext) return true; return !(u.admin || (typeof esGes === 'function' && esGes(S.yo)) || PG.coord === S.yo); };
 const PG = { feed: [], ok: {}, pub: {}, view: 'home', mo: 0, ft: '', fi: '', fq: '', cq: '', ci: '', cmodo: 'gal', ag: null, coord: null, chk: {}, abiertas: {} };
 const CATP = [], GENS = [];
 
@@ -2414,31 +2414,76 @@ function renderAperturas() {
   bindFiltros();
   document.querySelectorAll('[data-am]').forEach(b => b.onclick = () => { PG.apMes = b.dataset.am; PG.view = 'apem'; render(); });
 }
+// Filtros, orden alfabético y vista de lista dentro de un mes de aperturas
+const alfaG = (a, b) => a.nom.localeCompare(b.nom, 'es') || a.gen - b.gen;
+const alfaR = (a, b) => a.g.nom.localeCompare(b.g.nom, 'es') || a.g.gen - b.g.gen || a.u.localeCompare(b.u);
+function filtrosMes(mes) { if (PG.apFk !== mes) { PG.apFk = mes; PG.apP = ''; PG.apG = ''; } }
+const pasaAp = g => (!PG.apP || g.nom === PG.apP) && (!PG.apG || String(g.gen) === PG.apG);
+function barraAp(gens, runs, modos, soloVista) {
+  const cur = modos.some(m => m[0] === PG.apv) ? PG.apv : modos[0][0];
+  const vista = `<div class="pgvista">${modos.map(([k, t]) => `<button class="${cur === k ? 'on' : ''}" data-apv="${k}">${t}</button>`).join('')}</div>`;
+  if (soloVista) return `<div class="pgfap pgfap2">${vista}</div>`;
+  const todos = [...gens, ...runs.map(r => r.g)], noms = [...new Set(todos.map(g => g.nom))].sort((a, b) => a.localeCompare(b, 'es'));
+  const gs = [...new Set(todos.filter(g => !PG.apP || g.nom === PG.apP).map(g => String(g.gen)))].sort((a, b) => a - b);
+  return `<div class="pgfap pgfap2"><label><span>Programa</span><select class="in" id="pgfp"><option value="">Todos los programas</option>${noms.map(n => { const g = todos.find(x => x.nom === n); return `<option value="${esc(n)}" ${PG.apP === n ? 'selected' : ''}>${esc(n)} · ${esc(g.n)}</option>`; }).join('')}</select></label>
+    <label><span>Generación</span><select class="in" id="pgfg"><option value="">Todas</option>${gs.map(x => `<option value="${x}" ${PG.apG === x ? 'selected' : ''}>G${x}</option>`).join('')}</select></label>
+    ${PG.apP || PG.apG ? '<button class="btn sm" id="pgfx2">Quitar filtros</button>' : ''}
+    ${vista}</div>`;
+}
+function bindBarraAp(modos) {
+  const g = id => document.getElementById(id);
+  g('pgfp').onchange = e => { PG.apP = e.target.value; PG.apG = ''; render(); };
+  g('pgfg').onchange = e => { PG.apG = e.target.value; render(); };
+  if (g('pgfx2')) g('pgfx2').onclick = () => { PG.apP = ''; PG.apG = ''; render(); };
+  document.querySelectorAll('[data-apv]').forEach(b => b.onclick = () => { PG.apv = b.dataset.apv; render(); });
+}
+function listaAp(gens, runs) {
+  const filas = [...gens.map(g => ({ g, u: null, tipo: 'Nuevo', f: g.ap, pc: pctChk(g), est: PG.ok[g.id] ? ['ok', `Todo en plataforma · ${fs(PG.ok[g.id])}`] : ['', 'Pendiente confirmar'] })),
+    ...runs.map(r => { const p = pubDe(r); return { g: r.g, u: r.u, mn: r.mn, tipo: 'Corriendo', f: r.f, pc: pctRun(r), est: p ? ['ok', `Publicado · ${fs(p)}`] : r.f <= HOY ? ['bad', 'Confirmar publicación'] : ['', `Se publica el ${fs(r.f)}`] }; })]
+    .sort((a, b) => a.g.nom.localeCompare(b.g.nom, 'es') || a.g.gen - b.g.gen || (a.u || '').localeCompare(b.u || ''));
+  if (!filas.length) return '<section class="card"><p class="sub">No hay programas para este filtro.</p></section>';
+  return `<section class="card pftw"><div class="tw"><table class="atab pgltab"><thead><tr><th>Programa</th><th>Generación</th><th>Institución</th><th>Tipo</th><th>Fecha</th><th>Avance</th><th>Estatus</th></tr></thead><tbody>
+    ${filas.map(x => `<tr ${x.u ? `data-gdm="${x.g.id}¦${x.u}"` : `data-gd="${x.g.id}"`}><td><div class="pfprog">${portada(progDe(x.g), 'mini')}<div><span class="pgnom">${esc(x.g.nom)}</span><b>${esc(x.g.n)}</b></div></div></td>
+      <td><b>G${x.g.gen}${x.g.mod ? ` · M${x.g.mod}` : ''}</b>${x.u ? `<small class="pfsm">${esc(x.u.replace(/^M/, 'Módulo '))}${x.mn ? ' · ' + esc(x.mn) : ''}</small>` : ''}</td>
+      <td><span class="ichip" style="--c:${colorDe(x.g.inst)}">${esc(x.g.inst)}</span></td><td><span class="pgltipo ${x.u ? 'r' : 'n'}">${x.tipo}</span></td>
+      <td><b>${fs(x.f)}</b><small class="pfsm">${x.u ? 'Visualización' : 'Apertura'}</small></td><td><div class="pglav">${barra(x.pc, colorDe(x.g.inst))}<b>${x.pc}%</b></div></td><td><span class="pgst ${x.est[0]}">${x.est[1]}</span></td></tr>`).join('')}
+  </tbody></table></div></section>`;
+}
 function renderMesAp() {
   const mes = PG.apMes || HOY.slice(0, 7);
   const gs = gruposMes().filter(x => x.mes === mes && filtroInst(x)).sort((a, b) => GRUPOS_INST.indexOf(a.inst) - GRUPOS_INST.indexOf(b.inst));
   const nuevos = gs.reduce((n, x) => n + x.gens.length, 0), run = gs.reduce((n, x) => n + x.run.length, 0);
+  filtrosMes(mes);
+  const modos = [['inst', 'Por institución'], ['lista', 'Lista de programas']], lista = PG.apv === 'lista';
+  const tg = gs.flatMap(x => x.gens), tr = gs.flatMap(x => x.run);
   document.getElementById('main').innerHTML = `
     <div class="top"><h1>Aperturas ${mesNombre(mes)}</h1><span class="date"><button class="pgback" id="pgbk">‹ Aperturas</button> · ${nuevos} programa(s) nuevo(s) · ${run} módulo(s) corriendo</span>
-      <div class="acts">${pgRO() ? '' : '<button class="btn dark" id="pgape2"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Aperturas del mes</button>'}</div></div>
+      <div class="acts">${pgRO() ? '' : `<button class="btn dark" id="pgape2"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Agregar programa a ${mesNombre(mes).split(' ')[0]}</button>`}</div></div>
     ${barraFiltros()}
-    ${gs.length ? `<div class="pgapg2">${gs.map(tarjetaInst).join('')}</div>` : '<section class="card"><p class="sub">No hay aperturas de esta institución en el mes.</p></section>'}`;
+    ${barraAp(tg, tr, modos, !lista)}
+    ${lista ? listaAp(tg.filter(pasaAp), tr.filter(r => pasaAp(r.g))) : gs.length ? `<div class="pgapg2">${gs.map(tarjetaInst).join('')}</div>` : '<section class="card"><p class="sub">No hay aperturas de esta institución en el mes.</p></section>'}`;
   document.getElementById('pgbk').onclick = () => { PG.fMes = ''; PG.view = 'ape'; render(); };
-  if (document.getElementById('pgape2')) document.getElementById('pgape2').onclick = () => aperturaForm();
+  if (document.getElementById('pgape2')) document.getElementById('pgape2').onclick = () => aperturaForm({ mes });
   bindFiltros();
+  if (lista) bindBarraAp(modos); else document.querySelectorAll('[data-apv]').forEach(b => b.onclick = () => { PG.apv = b.dataset.apv; render(); });
+  document.querySelectorAll('.pgltab [data-gd]').forEach(b => b.onclick = () => genDetalle(b.dataset.gd));
+  document.querySelectorAll('.pgltab [data-gdm]').forEach(b => b.onclick = () => { const [id, u] = b.dataset.gdm.split('¦'); modDetalle(id, u); });
   document.querySelectorAll('[data-ag]').forEach(b => b.onclick = () => { PG.ag = b.dataset.ag; PG.view = 'apeg'; render(); });
 }
 function renderGrupo() {
   const x = gruposMes().find(y => y.k === PG.ag); if (!x) { PG.view = 'ape'; return renderAperturas(); }
   const inst0 = x.inst.split(' y ')[0], c0 = colorDe(inst0);
   const pc = x.gens.length ? Math.round(x.gens.reduce((n, g) => n + pctChk(g), 0) / x.gens.length) : 0, pubN = x.run.filter(pubDe).length;
-  const nuevos = x.gens.slice().sort((a, b) => a.ap.localeCompare(b.ap) || a.nom.localeCompare(b.nom));
-  const run = x.run.slice().sort((a, b) => a.f.localeCompare(b.f) || a.g.nom.localeCompare(b.g.nom));
+  filtrosMes(x.mes);
+  const modosG = [['tar', 'Tarjetas'], ['lista', 'Lista']], listaG = PG.apv === 'lista';
+  const nuevos = x.gens.filter(pasaAp).sort(alfaG);
+  const run = x.run.filter(r => pasaAp(r.g)).sort(alfaR);
   document.getElementById('main').innerHTML = `
     <div class="top"><h1>Aperturas ${mesNombre(x.mes)}</h1><span class="date"><button class="pgback" id="pgbk">‹ ${mesNombre(x.mes).replace(/^./, c => c.toUpperCase())}</button> · ${esc(x.inst)}</span>
-      <div class="acts">${pgRO() || !x.gens.length ? '' : `<button class="btn ${PG.edAp ? 'dark' : ''}" id="pgedap"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>${PG.edAp ? 'Terminar edición' : 'Editar apertura'}</button>`}</div></div>
+      <div class="acts">${pgRO() ? '' : `<button class="btn" id="pgaddg"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Agregar programa</button>`}${pgRO() || !x.gens.length ? '' : `<button class="btn ${PG.edAp ? 'dark' : ''}" id="pgedap"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>${PG.edAp ? 'Terminar edición' : 'Editar apertura'}</button>`}</div></div>
     <section class="card pgsum" style="--c:${c0}">${logoCaja(inst0, 'big')}<div><small>Programas nuevos · checklist de plataforma</small><b>${x.gens.length ? pc + '%' : '—'}</b>${barra(pc, c0)}</div><div><small>Aperturas confirmadas</small><b>${x.gens.filter(g => PG.ok[g.id]).length} de ${x.gens.length}</b></div><div><small>Módulos publicados</small><b>${pubN} de ${x.run.length}</b></div></section>
-    <section class="pgdiv nuevos"><div class="pgdiv-h"><span class="pgap3-i n">N</span><div><h3>Programas nuevos <span>${nuevos.length}</span></h3><p>Abren este mes. Se sube todo el programa a Schoology: los módulos que aún no inician quedan cargados sin publicar. Al terminar, confirma que todo está en plataforma.</p></div></div>
+    ${barraAp(x.gens, x.run, modosG)}
+    ${listaG ? listaAp(nuevos, run) : `<section class="pgdiv nuevos"><div class="pgdiv-h"><span class="pgap3-i n">N</span><div><h3>Programas nuevos <span>${nuevos.length}</span></h3><p>Abren este mes. Se sube todo el programa a Schoology: los módulos que aún no inician quedan cargados sin publicar. Al terminar, confirma que todo está en plataforma.</p></div></div>
       ${PG.edAp && nuevos.length ? '<p class="pghint">Modo edición: corrige las fechas de un programa o quítalo si no corresponde a esta apertura.</p>' : ''}
       ${nuevos.length ? `<div class="pggal">${nuevos.map(g => { const c = pctChk(g), ok = PG.ok[g.id]; return `<div class="pgcardw">${PG.edAp ? `<div class="pged"><button class="btn sm" data-edf="${g.id}">Editar fechas</button><button class="btn sm pgdel" data-edx="${g.id}">Quitar</button></div>` : ''}<button class="pgcard pgg wcov" data-gd="${g.id}" style="--c:${colorDe(g.inst)}">${portada(progDe(g))}<div class="pgc-top"><span class="pgnom">${esc(g.nom)} G${g.gen}${g.mod ? ` · M${g.mod}` : ''}</span><span class="ichip" style="--c:${colorDe(g.inst)}">${g.inst}</span></div>
         <div class="pgg-b"><div><b class="pgc-n">${esc(g.n)}</b><small>Apertura ${flarga(g.ap)}</small></div>${anillo(c, 58)}</div>
@@ -2447,8 +2492,10 @@ function renderGrupo() {
       ${run.length ? `<div class="pggal">${run.map(r => { const g = r.g, p = pubDe(r), [go, gt] = cuentaGrab(g, r.u), ses = g.ev.filter(e => e.u === r.u && esSesion(e.t) && e.f >= HOY).sort((a, b) => a.f.localeCompare(b.f))[0]; return `<button class="pgcard pgg wcov" data-gdm="${g.id}¦${r.u}" style="--c:${colorDe(g.inst)}">${portada(progDe(g))}<div class="pgc-top"><span class="pgnom">${esc(g.nom)} G${g.gen} · ${esc(r.u)}</span><span class="ichip" style="--c:${colorDe(g.inst)}">${g.inst}</span></div>
         <div class="pgg-b"><div><b class="pgc-n">${esc(r.u.replace(/^M/, 'Módulo '))}${r.mn ? ' · ' + esc(r.mn) : ''}</b><small>${esc(g.n)} · abrió el ${fs(g.ap)}</small></div>${anillo(pctRun(r), 58)}</div>
         <span class="pgst ${p ? 'ok' : r.f <= HOY ? 'bad' : ''}">${p ? `✓ Módulo publicado · ${fs(p)}` : r.f <= HOY ? `Confirmar publicación · era el ${fs(r.f)}` : `Se publica el ${flarga(r.f)}`}</span>
-        <div class="pgmeta"><span>Grabaciones <b>${go}/${gt}</b></span><span>${ses ? `Próxima: ${esc(tcorto(ses.t))}${ses.n ? ' ' + ses.n : ''} · ${fs(ses.f)}` : 'Sin sesiones pendientes'}</span></div></button>`; }).join('')}</div>` : '<p class="sub">No hay módulos por publicar este mes.</p>'}</section>`;
-  document.getElementById('pgbk').onclick = () => { PG.view = 'apem'; PG.apMes = x.mes; PG.edAp = false; render(); };
+        <div class="pgmeta"><span>Grabaciones <b>${go}/${gt}</b></span><span>${ses ? `Próxima: ${esc(tcorto(ses.t))}${ses.n ? ' ' + ses.n : ''} · ${fs(ses.f)}` : 'Sin sesiones pendientes'}</span></div></button>`; }).join('')}</div>` : '<p class="sub">No hay módulos por publicar este mes.</p>'}</section>`}`;
+  document.getElementById('pgbk').onclick = () => { PG.view = 'apem'; PG.apMes = x.mes; PG.edAp = false; if (PG.apv === 'tar') PG.apv = 'inst'; render(); };
+  bindBarraAp(modosG);
+  if (document.getElementById('pgaddg')) document.getElementById('pgaddg').onclick = () => aperturaForm({ mes: x.mes, inst: x.inst });
   if (document.getElementById('pgedap')) document.getElementById('pgedap').onclick = () => { PG.edAp = !PG.edAp; render(); };
   document.querySelectorAll('[data-edf]').forEach(b => b.onclick = () => editarFechas(b.dataset.edf));
   document.querySelectorAll('[data-edx]').forEach(b => b.onclick = () => quitarGen(b.dataset.edx));
@@ -2636,9 +2683,11 @@ function pgProgramaForm(base) {
 }
 
 // ---------- asistente: Aperturas del mes ----------
-function aperturaForm() {
-  const hoy = HOY.slice(0, 7), meses = Array.from({ length: 8 }, (_, i) => mesDe(sumaMeses(HOY.slice(0, 8) + '01', i)));
-  const W = { mes: meses[1], inst: [], sel: [], carr: {}, norm: {}, q: '' };
+function aperturaForm(pre = {}) {
+  const meses = Array.from({ length: 24 }, (_, i) => `${2026 + Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, '0')}`);
+  const sigMes = mesDe(sumaMeses(HOY.slice(0, 8) + '01', 1));
+  const instPre = pre.inst ? (pre.inst === 'UVM B2C y UVM Carrusel' ? ['UVM B2C', 'UVM Carrusel'] : [pre.inst]) : [];
+  const W = { mes: pre.mes || (meses.includes(sigMes) ? sigMes : meses[0]), inst: instPre, sel: [], carr: {}, norm: {}, q: '' };
   let paso = 1;
   const esCarr = id => (CATP.find(p => p.id === id) || {}).inst === 'UVM Carrusel';
   const pasos = () => ['Mes de apertura', 'Institución', 'Catálogo de programas', ...(W.sel.some(esCarr) ? ['Aperturas carrusel'] : []), ...(W.sel.some(id => !esCarr(id)) ? ['Aperturas normales'] : [])];
@@ -2655,15 +2704,15 @@ function aperturaForm() {
       const ses = [];
       p.ses.forEach(s => { for (let j = 1; j <= s.n; j++) { const e = src.find(x => x.t === s.t && (x.n || 1) === j); ses.push({ t: s.t, n: j, f: e ? mismoDiaSemana(e.f, add(e.f, dd)) : '', h: e ? e.h : '' }); } });
       src.filter(e => esSesion(e.t) && !p.ses.some(s => s.t === e.t)).forEach(e => ses.push({ t: e.t, n: e.n || 1, f: mismoDiaSemana(e.f, add(e.f, dd)), h: e.h }));
-      return { u: 'M' + n, nom: (p.units[n - 1] || {}).n || '', vis: vis ? sumaMeses(vis.f, meses2) : (n === (modN || 1) ? ap : ''), ses };
+      return { u: 'M' + n, nom: (p.units[n - 1] || {}).n || '', p: typeof profVig === 'function' ? profVig(id, 'M' + n) : '', vis: vis ? sumaMeses(vis.f, meses2) : (n === (modN || 1) ? ap : ''), ses };
     });
     return { gen: ult ? ult.gen + 1 : 1, ap, filas, ref: ult ? etiquetaGen(ult) : null };
   };
   const asegura = () => { W.sel.forEach(id => { if (esCarr(id)) { if (!W.carr[id]) { const u = ultimaGen(id); W.carr[id] = { mod: u && u.mod ? (u.mod % (CATP.find(p => p.id === id).units.length || 6)) + 1 : 1, gen: u ? u.gen : 1, prop: null }; } if (!W.carr[id].prop || W.carr[id].prop.mod !== W.carr[id].mod) W.carr[id].prop = { ...propuesta(id, W.carr[id].mod), mod: W.carr[id].mod }; } else if (!W.norm[id]) W.norm[id] = propuesta(id); }); };
-  const tablaFechas = (id, pr, key) => `<div class="tw"><table class="atab pgft"><thead><tr><th>${pr.filas.length > 1 ? 'Módulo' : 'Módulo'}</th><th>Visualización en plataforma</th><th>Sesiones</th></tr></thead><tbody>${pr.filas.map((f, fi) => `<tr><td><b>${f.u}</b><small>${esc(f.nom)}</small></td><td><input class="in" type="date" data-fv="${key}|${fi}" value="${f.vis}"></td><td><div class="pgsesd">${f.ses.map((s, si) => `<label style="--c:${tcol(s.t)}"><span>${esc(tcorto(s.t))} ${s.n}</span><input class="in" type="date" data-fs="${key}|${fi}|${si}" value="${s.f}"><input class="in hh" type="time" data-fh="${key}|${fi}|${si}" value="${s.h || ''}"></label>`).join('')}</div></td></tr>`).join('')}</tbody></table></div>`;
+  const tablaFechas = (id, pr, key) => `<div class="tw"><table class="atab pgft"><thead><tr><th>${pr.filas.length > 1 ? 'Módulo' : 'Módulo'}</th><th>Profesor</th><th>Visualización en plataforma</th><th>Sesiones</th></tr></thead><tbody>${pr.filas.map((f, fi) => `<tr><td><b>${f.u}</b><small>${esc(f.nom)}</small></td><td><input class="in pfin" list="pfdl" data-fp="${key}|${fi}" value="${esc(f.p || '')}" placeholder="Nombre del profesor"></td><td><input class="in" type="date" data-fv="${key}|${fi}" value="${f.vis}"></td><td><div class="pgsesd">${f.ses.map((s, si) => `<label style="--c:${tcol(s.t)}"><span>${esc(tcorto(s.t))} ${s.n}</span><input class="in" type="date" data-fs="${key}|${fi}|${si}" value="${s.f}"><input class="in hh" type="time" data-fh="${key}|${fi}|${si}" value="${s.h || ''}"></label>`).join('')}</div></td></tr>`).join('')}</tbody></table></div>${typeof listaProfes === 'function' ? listaProfes() : ''}`;
   const cuerpo = () => {
     const ps = pasos(), n = ps[paso - 1];
-    if (n === 'Mes de apertura') return `<p class="sub">¿En qué mes abren los programas?</p><div class="pgopts mes">${meses.map(m => { const c = GENS.filter(g => g.mes === m).length; return `<button type="button" class="pgopt ${W.mes === m ? 'on' : ''}" data-wm="${m}"><b>${mesNombre(m)}</b><small>${c ? `${c} apertura(s) ya registradas` : 'Sin aperturas registradas'}</small></button>`; }).join('')}</div>`;
+    if (n === 'Mes de apertura') return `<p class="sub">¿En qué mes abren los programas? Puedes elegir meses pasados para registrar aperturas que faltaron.</p>${['2026', '2027'].map(a => `<h4 class="pgyr">${a}</h4><div class="pgopts mes">${meses.filter(m => m.startsWith(a)).map(m => { const c = GENS.filter(g => g.mes === m).length; return `<button type="button" class="pgopt ${W.mes === m ? 'on' : ''} ${m < HOY.slice(0, 7) ? 'pas' : ''}" data-wm="${m}"><b>${MES[+m.slice(5) - 1]}</b><small>${c ? `${c} apertura${c > 1 ? 's' : ''}` : 'Sin aperturas'}</small></button>`; }).join('')}</div>`).join('')}`;
     if (n === 'Institución') return `<p class="sub">Elige la institución. UVM B2C y UVM Carrusel se pueden seleccionar juntas.</p><div class="pgopts">${PINSTS.map(i => `<button type="button" class="pgopt ${W.inst.includes(i) ? 'on' : ''}" data-wi="${i}" style="--c:${PICOL[i]}"><b>${i}</b><small>${CATP.filter(p => p.inst === i).length} programas en catálogo</small></button>`).join('')}</div>`;
     if (n === 'Catálogo de programas') { const q = W.q.toLowerCase(), l = CATP.filter(p => W.inst.includes(p.inst) && (!q || `${p.nom} ${p.n}`.toLowerCase().includes(q))).sort((a, b) => a.inst.localeCompare(b.inst) || a.nom.localeCompare(b.nom));
       return `<div class="pgcatw"><input class="in" id="wq" placeholder="Buscar programa" value="${esc(W.q)}"><span class="sub">${W.sel.length} seleccionado(s)</span></div>${l.length ? `<div class="pgcl">${l.map(p => { const u = ultimaGen(p.id); return `<label class="pgcl-r ${W.sel.includes(p.id) ? 'on' : ''}"><input type="checkbox" data-wp="${p.id}" ${W.sel.includes(p.id) ? 'checked' : ''}><span class="pgnom">${esc(p.nom)}</span><span class="t"><b>${esc(p.n)}</b><small>${p.inst} · ${p.units.length} ${p.est.toLowerCase()}${u ? ` · última: G${u.gen}${u.mod ? ' M' + u.mod : ''}, ${fs(u.ap)} ${u.ap.slice(0, 4)}` : ''}</small></span></label>`; }).join('')}</div>` : '<p class="sub">No hay programas de esa institución en el catálogo. Agrégalos con "Nuevo programa".</p>'}`; }
@@ -2680,6 +2729,7 @@ function aperturaForm() {
     sh.querySelectorAll('[data-fv]').forEach(i => { const [k, fi] = i.dataset.fv.split('|'); prDe(k).filas[+fi].vis = i.value; });
     sh.querySelectorAll('[data-fs]').forEach(i => { const [k, fi, si] = i.dataset.fs.split('|'); prDe(k).filas[+fi].ses[+si].f = i.value; });
     sh.querySelectorAll('[data-fh]').forEach(i => { const [k, fi, si] = i.dataset.fh.split('|'); prDe(k).filas[+fi].ses[+si].h = i.value; });
+    sh.querySelectorAll('[data-fp]').forEach(i => { const [k, fi] = i.dataset.fp.split('|'); prDe(k).filas[+fi].p = i.value.trim(); });
     sh.querySelectorAll('[data-ng]').forEach(i => { W.norm[i.dataset.ng].gen = +i.value || 1; });
     sh.querySelectorAll('[data-na]').forEach(i => { W.norm[i.dataset.na].ap = i.value; });
     sh.querySelectorAll('[data-cg]').forEach(i => { W.carr[i.dataset.cg].gen = +i.value || 1; });
@@ -2697,7 +2747,7 @@ function aperturaForm() {
     const nuevas = [];
     const armar = (id, pr, gen, mod) => { const p = CATP.find(x => x.id === id); const ev = [{ t: 'Apertura del programa', f: pr.ap, h: null, u: mod ? 'M' + mod : null, n: null }];
       pr.filas.forEach(f => { if (f.vis) ev.push({ t: 'Visualización en plataforma', f: f.vis, h: null, u: f.u, n: null, mn: f.nom }); f.ses.forEach(s => { if (s.f) ev.push({ t: s.t, f: s.f, h: s.h || null, u: f.u, n: s.n, mn: f.nom }); }); });
-      const g = { pid: id, nom: p.nom, gen, mod: mod || null, inst: p.inst, ap: pr.ap, ev, mods: [], id: `${id}-g${gen}${mod ? '-m' + mod : ''}`, n: p.n, mes: W.mes, nueva: true };
+      const g = { pid: id, nom: p.nom, gen, mod: mod || null, inst: p.inst, ap: pr.ap, ev, mods: pr.filas.map(f => ({ u: f.u, n: f.nom, p: f.p || '' })), id: `${id}-g${gen}${mod ? '-m' + mod : ''}`, n: p.n, mes: W.mes, nueva: true };
       const i = GENS.findIndex(x => x.id === g.id); if (i >= 0) GENS[i] = g; else GENS.push(g); PG.chk[g.id] = PG.chk[g.id] || {}; nuevas.push(g); };
     W.sel.forEach(id => { if (esCarr(id)) { const c = W.carr[id]; armar(id, c.prop, c.gen, c.mod); } else armar(id, W.norm[id], W.norm[id].gen); });
     notificar('ap', `Aperturas de ${mesNombre(W.mes)} registradas`, `${PERS[S.yo].n} dio de alta ${nuevas.length} apertura(s): ${nuevas.map(etiquetaGen).join(', ')}.`, nuevas[0].id, null, { gens: nuevas.map(g => g.id), mes: W.mes });
@@ -3260,6 +3310,282 @@ renderAcInicio = function () {
   ref.insertAdjacentHTML('afterend', cajaProgramas()); bindCaja();
 };
 
+// ===================== Plantilla de profesores =====================
+// Profesor por módulo y generación: se toma del calendario de cada generación; los cambios
+// entre generaciones se detectan solos y se convierten en "módulos por actualizar".
+const PF = { foto: {}, asig: {}, plan: [], est: {}, tab: 'prog', pid: null, q: '', inst: '', solo: false, pq: '' };
+const PF_EST = ['Por actualizar', 'En actualización', 'Actualizado', 'No requiere actualización', 'Histórico'];
+const PF_ESTC = { 'Por actualizar': '#D6453D', 'En actualización': '#D99A12', 'Actualizado': '#2E8B57', 'No requiere actualización': '#6A7782', 'Histórico': '#8A9BA6' };
+const esID = k => !!PERS[k] && !PERS[k].ext && !PERS[k].off;
+const pfEdita = k => !!PERS[k] && !PERS[k].off && (PERS[k].admin || esGes(k) || esAcad(k));
+const pfNorm = n => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+const pfIni = n => String(n || '?').split(' ').filter(Boolean).slice(0, 2).map(x => x[0]).join('').toUpperCase();
+const pfHue = n => [...pfNorm(n)].reduce((a, c) => a + c.charCodeAt(0), 0) % 360;
+const pfAv = (n, s = 34) => { const f = PF.foto[pfNorm(n)]; return `<span class="pfav" style="width:${s}px;height:${s}px;--h:${pfHue(n)};font-size:${Math.round(s * .38)}px">${f ? `<img src="${f}" alt="">` : n ? esc(pfIni(n)) : '—'}</span>`; };
+let PF_CARGADO = false;
+function pfCargar() {
+  if (PF_CARGADO) return; PF_CARGADO = true;
+  try { const s = JSON.parse(localStorage.getItem('id-profesores-v1') || 'null'); if (s) { Object.assign(PF.foto, s.foto || {}); Object.assign(PF.asig, s.asig || {}); Object.assign(PF.est, s.est || {}); if (Array.isArray(s.plan)) PF.plan.push(...s.plan); } } catch (e) { }
+}
+function pfGuardar() { try { localStorage.setItem('id-profesores-v1', JSON.stringify({ foto: PF.foto, asig: PF.asig, plan: PF.plan, est: PF.est })); return true; } catch (e) { toast('No se pudo guardar: la imagen es muy pesada.'); return false; } }
+
+// ---------- datos ----------
+const unidadesDe = g => { const p = progDe(g); return g.mod ? ['M' + g.mod] : (p.units || []).map((_, i) => 'M' + (i + 1)); };
+const nomUnidad = (p, u) => ((p.units || [])[+numU(u) - 1] || {}).n || '';
+const profCat = (p, u) => { const x = p.mismo ? p.profs[0] : (p.profs || [])[+numU(u) - 1]; return typeof x === 'string' ? x : nomProf(x); };
+// Generaciones que imparten un módulo, en orden de apertura
+const secuencia = (pid, u) => GENS.filter(g => g.pid === pid && unidadesDe(g).includes(u)).sort((a, b) => a.ap.localeCompare(b.ap) || a.gen - b.gen);
+function profDe(g, u, prof = 0) {
+  const a = (PF.asig[g.id] || {})[u]; if (a) return a;
+  const m = (g.mods || []).find(x => x.u === u); if (m && m.p) return m.p;
+  const pl = PF.plan.filter(x => x.pid === g.pid && x.u === u && +x.desde <= +g.gen).sort((a, b) => b.desde - a.desde)[0]; if (pl) return pl.a;
+  const sq = secuencia(g.pid, u), i = sq.findIndex(x => x.id === g.id);
+  if (i > 0 && prof < 40) return profDe(sq[i - 1], u, prof + 1);
+  return profCat(progDe(g), u) || '';
+}
+const visMod = (g, u) => (g.ev.find(e => e.t === 'Visualización en plataforma' && e.u === u) || {}).f || (g.mod || u === 'M1' ? g.ap : null);
+// Profesor para la próxima generación de un programa (lo usa el asistente de aperturas)
+function profVig(pid, u, gen) {
+  const pl = PF.plan.filter(x => x.pid === pid && x.u === u && (!gen || +x.desde <= +gen)).sort((a, b) => b.desde - a.desde)[0];
+  const sq = secuencia(pid, u), ult = sq[sq.length - 1];
+  if (pl && (!ult || +pl.desde > +ult.gen)) return pl.a;
+  if (ult) return profDe(ult, u);
+  const p = CATP.find(x => x.id === pid); return p ? profCat(p, u) : '';
+}
+function cambios(pid) {
+  const out = [];
+  (pid ? CATP.filter(p => p.id === pid) : CATP).forEach(p => {
+    const us = (p.units || []).map((_, i) => 'M' + (i + 1));
+    us.forEach(u => {
+      const sq = secuencia(p.id, u);
+      sq.forEach((g, i) => {
+        if (!i) return; const de = profDe(sq[i - 1], u), a = profDe(g, u);
+        if (de && a && pfNorm(de) !== pfNorm(a)) out.push({ key: `${p.id}|${u}|${g.gen}`, p, pid: p.id, u, de, a, gen: g.gen, g, vis: visMod(g, u) });
+      });
+      const ult = sq[sq.length - 1];
+      PF.plan.filter(x => x.pid === p.id && x.u === u && (!ult || +x.desde > +ult.gen)).forEach(x => {
+        const de = ult ? profDe(ult, u) : profCat(p, u);
+        if (pfNorm(de) !== pfNorm(x.a)) out.push({ key: `${p.id}|${u}|${x.desde}`, p, pid: p.id, u, de, a: x.a, gen: x.desde, g: null, vis: null, plan: x });
+      });
+    });
+  });
+  out.forEach(c => { const e = PF.est[c.key] || {}; c.st = e.st || ((c.vis && c.vis < HOY) || (!c.vis && c.g && c.g.ap < add(HOY, -120)) ? 'Histórico' : 'Por actualizar'); c.motivo = e.motivo || (c.plan && c.plan.motivo) || ''; c.proy = e.proy || null; c.dias = c.vis ? pDias(HOY, c.vis) : null; });
+  return out;
+}
+const pendiente = c => c.st === 'Por actualizar' || c.st === 'En actualización';
+const prioridad = c => c.dias == null ? { k: 'sin', t: c.g ? `G${c.gen} sin fecha de visualización del módulo` : 'Próxima generación, aún sin calendario' } : c.dias < 0 ? { k: 'ya', t: `Se visualizó el ${fs(c.vis)}` } : c.dias <= 21 ? { k: 'urg', t: `Se visualiza el ${fs(c.vis)} · en ${c.dias} día${c.dias === 1 ? '' : 's'}` } : c.dias <= 60 ? { k: 'prox', t: `Se visualiza el ${fs(c.vis)} · en ${c.dias} días` } : { k: 'ok', t: `Se visualiza el ${fs(c.vis)} ${c.vis.slice(0, 4)}` };
+const ordenUrg = (a, b) => (a.dias == null ? 9999 : a.dias < 0 ? -1 : a.dias) - (b.dias == null ? 9999 : b.dias < 0 ? -1 : b.dias);
+// Directorio de profesores: vigentes (última generación de cada módulo) e históricos
+function directorio() {
+  const m = {};
+  const ve = (n, x) => { if (!n) return; const k = pfNorm(n); (m[k] = m[k] || { n, k, vig: [], hist: [] })[x.vig ? 'vig' : 'hist'].push(x); };
+  CATP.forEach(p => (p.units || []).forEach((_, i) => {
+    const u = 'M' + (i + 1), sq = secuencia(p.id, u), ult = sq[sq.length - 1], vig = profVig(p.id, u);
+    ve(vig, { p, u, vig: true, gen: ult ? ult.gen : null });
+    sq.forEach(g => { const n = profDe(g, u); if (pfNorm(n) !== pfNorm(vig)) ve(n, { p, u, vig: false, gen: g.gen }); });
+  }));
+  return Object.values(m).map(x => ({ ...x, progs: [...new Set(x.vig.map(v => v.p.id))] })).sort((a, b) => a.n.localeCompare(b.n, 'es'));
+}
+
+// ---------- vistas ----------
+function renderProfes() {
+  pfCargar();
+  if (PG.view === 'profp') return renderProfPrograma();
+  const cs = cambios(), pend = cs.filter(pendiente).sort(ordenUrg), urg = pend.filter(c => c.dias != null && c.dias <= 21);
+  const dir = directorio(), act = dir.filter(d => d.vig.length);
+  const tabs = [['prog', 'Por programa'], ['dir', 'Profesores'], ['cam', `Módulos por actualizar${pend.length ? ` <b>${pend.length}</b>` : ''}`]];
+  let cuerpo = '';
+  if (PF.tab === 'prog') {
+    const q = pfNorm(PF.q), l = CATP.filter(p => (!PF.inst || p.inst === PF.inst) && (!q || pfNorm(`${p.nom} ${p.n} ${(p.units || []).map((_, i) => profVig(p.id, 'M' + (i + 1))).join(' ')}`).includes(q)) && (!PF.solo || pend.some(c => c.pid === p.id)))
+      .sort((a, b) => a.n.localeCompare(b.n, 'es'));
+    cuerpo = `<div class="pgfap pffil"><label><span>Buscar</span><input class="in" id="pfq" placeholder="Programa, nomenclatura o profesor" value="${esc(PF.q)}"></label>
+      <label><span>Institución</span><select class="in" id="pfi"><option value="">Todas</option>${PINSTS.filter(i => CATP.some(p => p.inst === i)).map(i => `<option ${PF.inst === i ? 'selected' : ''}>${i}</option>`).join('')}</select></label>
+      <label class="pfchk"><input type="checkbox" id="pfsolo" ${PF.solo ? 'checked' : ''}> Solo con módulos por actualizar</label></div>
+      <section class="card pftw"><div class="tw"><table class="atab pftab"><thead><tr><th>Programa</th><th>Institución</th><th>Profesores vigentes</th><th>Última generación</th><th>Próxima fecha</th><th>Por actualizar</th></tr></thead><tbody>
+      ${l.map(p => { const us = (p.units || []).map((_, i) => 'M' + (i + 1)), vig = [...new Set(us.map(u => profVig(p.id, u)).filter(Boolean))], gs = GENS.filter(g => g.pid === p.id), ult = gs.sort((a, b) => b.ap.localeCompare(a.ap))[0];
+        const prox = gs.flatMap(g => g.ev.filter(e => e.f >= HOY).map(e => ({ ...e, g }))).sort((a, b) => a.f.localeCompare(b.f))[0], np = pend.filter(c => c.pid === p.id);
+        return `<tr data-pfp="${p.id}"><td><div class="pfprog">${portada(p, 'mini')}<div><span class="pgnom">${esc(p.nom)}</span><b>${esc(p.n)}</b></div></div></td><td><span class="ichip" style="--c:${colorDe(p.inst)}">${esc(p.inst)}</span></td>
+          <td><div class="pfstack">${vig.slice(0, 6).map(n => pfAv(n, 28)).join('')}${vig.length > 6 ? `<em>+${vig.length - 6}</em>` : ''}</div><small class="pfsm">${vig.length} profesor${vig.length === 1 ? '' : 'es'} · ${us.length} ${p.est.toLowerCase()}</small></td>
+          <td>${ult ? `<b>G${ult.gen}${ult.mod ? ` · M${ult.mod}` : ''}</b><small class="pfsm">${fs(ult.ap)} ${ult.ap.slice(0, 4)}</small>` : '<small class="pfsm">Sin generaciones</small>'}</td>
+          <td>${prox ? `<b>${fs(prox.f)}</b><small class="pfsm">${esc(tcorto(prox.t))} · G${prox.g.gen}</small>` : '<small class="pfsm">—</small>'}</td>
+          <td>${np.length ? `<span class="pfbad ${np.some(c => c.dias != null && c.dias <= 21) ? 'urg' : ''}">${np.length} módulo${np.length > 1 ? 's' : ''}</span>` : '<span class="pfok">Al día</span>'}</td></tr>`; }).join('') || '<tr><td colspan="6"><p class="sub">Sin programas para este filtro.</p></td></tr>'}
+      </tbody></table></div></section>`;
+  } else if (PF.tab === 'dir') {
+    const q = pfNorm(PF.pq), l = dir.filter(d => !q || pfNorm(`${d.n} ${d.vig.map(v => v.p.nom + ' ' + v.p.n).join(' ')}`).includes(q));
+    cuerpo = `<div class="pgfap pffil"><label><span>Buscar</span><input class="in" id="pfpq" placeholder="Profesor o programa" value="${esc(PF.pq)}"></label></div>
+      <p class="sub">${act.length} profesores con módulos vigentes · ${dir.length - act.length} que ya no tienen asignación vigente.${pfEdita(S.yo) ? ' Da clic en un profesor para agregar su fotografía.' : ''}</p>
+      <div class="pfdir">${l.map(d => `<button class="pfcard ${d.vig.length ? '' : 'off'}" data-pfn="${esc(d.k)}">${pfAv(d.n, 58)}<div class="pfcard-t"><b>${esc(d.n)}</b><small>${d.vig.length ? `Activo en ${d.progs.length} programa${d.progs.length > 1 ? 's' : ''} · ${d.vig.length} módulo${d.vig.length > 1 ? 's' : ''}` : 'Sin asignación vigente'}</small>
+        <div class="pfchips">${d.vig.slice(0, 4).map(v => `<span style="--c:${colorDe(v.p.inst)}">${esc(v.p.nom)} · ${v.u}</span>`).join('')}${d.vig.length > 4 ? `<span>+${d.vig.length - 4}</span>` : ''}</div></div></button>`).join('')}</div>`;
+  } else {
+    const hist = cs.filter(c => !pendiente(c) && c.st !== 'Histórico').sort((a, b) => (b.vis || '9').localeCompare(a.vis || '9'));
+    cuerpo = `<p class="sub">Cada cambio de profesor en un módulo genera una actualización pendiente. Se ordenan por la fecha en que el módulo se visualiza en plataforma: lo más cercano es prioridad.</p>
+      ${pend.length ? `<div class="pfcams">${pend.map(tarjetaCambio).join('')}</div>` : '<section class="card"><p class="sub">No hay módulos por actualizar.</p></section>'}
+      ${hist.length ? `<h3 class="pgsec">Atendidos</h3><div class="pfcams">${hist.map(tarjetaCambio).join('')}</div>` : ''}`;
+  }
+  document.getElementById('main').innerHTML = `
+    <div class="top"><h1>Plantilla de profesores</h1><span class="date"><button class="pgback" id="pgbk">‹ Programas</button> · Profesores por programa, módulo y generación</span>
+      <div class="acts">${pfEdita(S.yo) ? '<button class="btn dark" id="pfnew"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Registrar cambio de profesor</button>' : ''}</div></div>
+    <section class="band pgband"><div class="kp">
+      <div class="kpi"><div class="l"><span><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg></span>Profesores activos</div><b>${act.length}</b><em>con módulos vigentes</em></div>
+      <div class="kpi"><div class="l"><span><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span>Programas</div><b>${CATP.length}</b><em>${CATP.reduce((n, p) => n + (p.units || []).length, 0)} módulos en total</em></div>
+      <div class="kpi"><div class="l"><span><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></span>Módulos por actualizar</div><b>${pend.length}</b><em>por cambio de profesor</em></div>
+      <div class="kpi"><div class="l"><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>Prioridad</div><b>${urg.length}</b><em>se visualizan en 21 días o menos</em></div>
+    </div></section>
+    <div class="pftabs">${tabs.map(([k, t]) => `<button class="${PF.tab === k ? 'on' : ''}" data-pft="${k}">${t}</button>`).join('')}</div>
+    ${cuerpo}`;
+  const g = id => document.getElementById(id);
+  g('pgbk').onclick = () => { PG.view = 'home'; render(); };
+  if (g('pfnew')) g('pfnew').onclick = () => cambioForm();
+  document.querySelectorAll('[data-pft]').forEach(b => b.onclick = () => { PF.tab = b.dataset.pft; render(); });
+  document.querySelectorAll('[data-pfp]').forEach(b => b.onclick = () => { PF.pid = b.dataset.pfp; PG.view = 'profp'; render(); window.scrollTo(0, 0); });
+  document.querySelectorAll('[data-pfn]').forEach(b => b.onclick = () => profesorDetalle(b.dataset.pfn));
+  if (g('pfq')) { g('pfq').oninput = e => { PF.q = e.target.value; const pos = e.target.selectionStart; render(); const n = g('pfq'); n.focus(); n.setSelectionRange(pos, pos); }; g('pfi').onchange = e => { PF.inst = e.target.value; render(); }; g('pfsolo').onchange = e => { PF.solo = e.target.checked; render(); }; }
+  if (g('pfpq')) g('pfpq').oninput = e => { PF.pq = e.target.value; const pos = e.target.selectionStart; render(); const n = g('pfpq'); n.focus(); n.setSelectionRange(pos, pos); };
+  enlazarCambios();
+}
+function tarjetaCambio(c) {
+  const pr = prioridad(c), pj2 = c.proy && typeof PROY !== 'undefined' ? PROY.find(x => x.id === c.proy) : null;
+  return `<div class="pfcam ${pendiente(c) ? pr.k : 'done'}" style="--c:${colorDe(c.p.inst)}">
+    <div class="pfcam-h">${portada(c.p, 'mini')}<div><span class="pgnom">${esc(c.p.nom)} · G${c.gen} · ${esc(c.u.replace(/^M/, 'Módulo '))}</span><b>${esc(nomUnidad(c.p, c.u) || c.p.n)}</b><small>${esc(c.p.n)}</small></div></div>
+    <span class="pfprio ${pr.k}">${pr.t}</span>
+    <div class="pfcam-x"><div>${pfAv(c.de, 34)}<span><small>Profesor anterior</small><b>${esc(c.de)}</b></span></div><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg><div>${pfAv(c.a, 34)}<span><small>Profesor desde G${c.gen}</small><b>${esc(c.a)}</b></span></div></div>
+    ${c.motivo ? `<p class="pfmot">${esc(c.motivo)}</p>` : ''}
+    <div class="pfcam-f">${pfEdita(S.yo) || esID(S.yo) ? `<select class="in pfst" data-pfst="${esc(c.key)}" style="--c:${PF_ESTC[c.st]}">${PF_EST.map(s => `<option ${c.st === s ? 'selected' : ''}>${s}</option>`).join('')}</select>` : `<span class="pfstc" style="--c:${PF_ESTC[c.st]}">${c.st}</span>`}
+      ${c.g ? `<button class="btn sm" data-pfcal="${c.g.id}">Ver calendario</button>` : ''}
+      ${pj2 ? `<button class="btn sm" data-pfpj="${pj2.id}">Ver proyecto</button>` : pendiente(c) && typeof puedeCrearProy === 'function' && puedeCrearProy(S.yo) ? `<button class="btn sm dark" data-pfmk="${esc(c.key)}">Crear proyecto de actualización</button>` : ''}</div></div>`;
+}
+function enlazarCambios() {
+  document.querySelectorAll('[data-pfst]').forEach(s => s.onchange = () => { const k = s.dataset.pfst; PF.est[k] = { ...(PF.est[k] || {}), st: s.value }; pfGuardar(); toast('Estatus actualizado'); render(); });
+  document.querySelectorAll('[data-pfcal]').forEach(b => b.onclick = () => genDetalle(b.dataset.pfcal));
+  document.querySelectorAll('[data-pfpj]').forEach(b => b.onclick = () => proyecto(b.dataset.pfpj));
+  document.querySelectorAll('[data-pfmk]').forEach(b => b.onclick = () => crearProyActualizacion(b.dataset.pfmk));
+}
+function renderProfPrograma() {
+  const p = CATP.find(x => x.id === PF.pid); if (!p) { PG.view = 'prof'; return renderProfes(); }
+  const us = (p.units || []).map((_, i) => 'M' + (i + 1)), cs = cambios(p.id), pend = cs.filter(pendiente).sort(ordenUrg);
+  const gs = GENS.filter(g => g.pid === p.id).sort((a, b) => a.ap.localeCompare(b.ap) || a.gen - b.gen), ed = pfEdita(S.yo);
+  const carr = p.inst === 'UVM Carrusel';
+  const prox = gs.filter(g => g.ev.some(e => e.f >= HOY));
+  document.getElementById('main').innerHTML = `
+    <div class="top"><h1>${esc(p.n)}</h1><span class="date"><button class="pgback" id="pgbk">‹ Plantilla de profesores</button> · ${esc(p.nom)} · ${esc(p.inst)}</span>
+      <div class="acts">${ed ? '<button class="btn dark" id="pfnew"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Registrar cambio de profesor</button>' : ''}</div></div>
+    <h3 class="pgsec">Profesores vigentes por ${p.est === 'Bloques' ? 'bloque' : p.est === 'Sesiones' ? 'sesión' : 'módulo'}</h3>
+    <div class="pfvig">${us.map(u => { const n = profVig(p.id, u), c = pend.find(x => x.u === u); return `<div class="pfv ${c ? 'cam' : ''}" style="--c:${colorDe(p.inst)}">${pfAv(n, 52)}<div><span class="pgnom">${esc(u.replace(/^M/, p.est === 'Bloques' ? 'Bloque ' : p.est === 'Sesiones' ? 'Sesión ' : 'Módulo '))}</span><b>${esc(n || 'Sin profesor')}</b><small>${esc(nomUnidad(p, u))}</small>${c ? `<em class="pfbad ${c.dias != null && c.dias <= 21 ? 'urg' : ''}">Cambio en G${c.gen} · ${c.st.toLowerCase()}</em>` : ''}</div></div>`; }).join('')}</div>
+    ${pend.length ? `<h3 class="pgsec">Módulos por actualizar <span class="pgcnt">${pend.length}</span></h3><div class="pfcams">${pend.map(tarjetaCambio).join('')}</div>` : ''}
+    <section class="card"><div class="ch"><h3>Historial por generación</h3><span class="sub">${carr ? 'Programa carrusel: cada generación abre un módulo.' : 'Los cambios de profesor se marcan en color.'}${ed ? ' Da clic en una celda para corregir al profesor de esa generación.' : ''}</span></div>
+      ${gs.length ? `<div class="tw"><table class="atab pfmat"><thead><tr><th>${p.est === 'Bloques' ? 'Bloque' : p.est === 'Sesiones' ? 'Sesión' : 'Módulo'}</th>${gs.map(g => `<th><b>G${g.gen}${g.mod ? ` · M${g.mod}` : ''}</b><small>${fs(g.ap)} ${g.ap.slice(2, 4)}</small></th>`).join('')}</tr></thead><tbody>
+        ${us.map(u => { const sq = secuencia(p.id, u); return `<tr><td><b>${u}</b><small>${esc(nomUnidad(p, u))}</small></td>${gs.map(g => { if (!unidadesDe(g).includes(u)) return '<td class="na"></td>'; const n = profDe(g, u), i = sq.findIndex(x => x.id === g.id), ant = i > 0 ? profDe(sq[i - 1], u) : null, cam = ant && pfNorm(ant) !== pfNorm(n); return `<td class="${cam ? 'cam' : ''} ${ed ? 'ed' : ''}" ${ed ? `data-pfc="${g.id}|${u}"` : ''} title="${cam ? `Antes: ${esc(ant)}` : ''}"><span>${pfAv(n, 22)}${esc(n || '—')}</span>${cam ? '<em>Cambio</em>' : ''}</td>`; }).join('')}</tr>`; }).join('')}
+      </tbody></table></div>` : '<p class="sub">Aún no hay generaciones registradas de este programa.</p>'}</section>
+    <section class="card"><div class="ch"><h3>Calendarios de generaciones en curso</h3><span class="sub">Para ubicar cuándo se visualiza cada módulo y priorizar ajustes.</span></div>
+      ${prox.length ? `<div class="pgglist">${prox.reverse().map(g => { const sig = g.ev.filter(e => e.f >= HOY).sort((a, b) => a.f.localeCompare(b.f))[0]; return `<button class="pgdl-r" data-gd="${g.id}"><span class="h">G${g.gen}${g.mod ? ` · M${g.mod}` : ''}</span><span class="t"><b>Apertura ${fs(g.ap)} ${g.ap.slice(0, 4)}</b><small>${sig ? `Próximo: ${esc(tcorto(sig.t))}${sig.u ? ' · ' + sig.u : ''} el ${fs(sig.f)}` : ''}</small></span><span class="go">Ver calendario ›</span></button>`; }).join('')}</div>` : '<p class="sub">No hay generaciones en curso.</p>'}</section>`;
+  const g = id => document.getElementById(id);
+  g('pgbk').onclick = () => { PG.view = 'prof'; render(); };
+  if (g('pfnew')) g('pfnew').onclick = () => cambioForm(p.id);
+  document.querySelectorAll('[data-gd]').forEach(b => b.onclick = () => genDetalle(b.dataset.gd));
+  document.querySelectorAll('[data-pfc]').forEach(b => b.onclick = () => { const [gid, u] = b.dataset.pfc.split('|'); celdaForm(gid, u); });
+  enlazarCambios();
+}
+
+// ---------- formularios ----------
+const listaProfes = () => `<datalist id="pfdl">${directorio().map(d => `<option value="${esc(d.n)}">`).join('')}</datalist>`;
+function cambioForm(pid0) {
+  pfCargar();
+  const F = { pid: pid0 || '', u: '', a: '', desde: '', motivo: '', req: true };
+  const pinta = () => {
+    const p = CATP.find(x => x.id === F.pid), us = p ? (p.units || []).map((_, i) => 'M' + (i + 1)) : [];
+    if (p && !us.includes(F.u)) F.u = us[0] || '';
+    const sq = p && F.u ? secuencia(p.id, F.u) : [], ult = sq[sq.length - 1], fut = sq.filter(g => (visMod(g, F.u) || g.ap) >= HOY);
+    const opts = [...fut.map(g => [String(g.gen), `G${g.gen} · se visualiza el ${fs(visMod(g, F.u) || g.ap)} ${(visMod(g, F.u) || g.ap).slice(0, 4)}`]), [String(ult ? +ult.gen + 1 : 1), `G${ult ? +ult.gen + 1 : 1} · próxima generación, aún sin calendario`]];
+    if (!opts.some(o => o[0] === F.desde)) F.desde = opts[0][0];
+    const gx = sq.find(g => String(g.gen) === F.desde), sal = p && F.u ? (gx ? (() => { const i = sq.indexOf(gx); return i > 0 ? profDe(sq[i - 1], F.u) : profDe(gx, F.u); })() : profVig(p.id, F.u)) : '';
+    openSheet(`<div class="sh-h"><h2>Registrar cambio de profesor</h2><span class="sub">El módulo queda marcado para actualizar a partir de la generación que elijas.</span>${X}</div>
+      <div class="fg">
+        <label class="f full"><span>Programa</span><select class="in" id="pcp"><option value="">Elige el programa</option>${CATP.slice().sort((a, b) => a.n.localeCompare(b.n, 'es')).map(x => `<option value="${x.id}" ${F.pid === x.id ? 'selected' : ''}>${esc(x.nom)} · ${esc(x.n)} (${esc(x.inst)})</option>`).join('')}</select></label>
+        ${p ? `<label class="f"><span>${p.est === 'Bloques' ? 'Bloque' : p.est === 'Sesiones' ? 'Sesión' : 'Módulo'}</span><select class="in" id="pcu">${us.map(u => `<option value="${u}" ${F.u === u ? 'selected' : ''}>${u} · ${esc(nomUnidad(p, u))}</option>`).join('')}</select></label>
+        <label class="f"><span>A partir de la generación</span><select class="in" id="pcd">${opts.map(o => `<option value="${o[0]}" ${F.desde === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select></label>
+        <div class="f full pfsal">${pfAv(sal, 40)}<div><small>Profesor que sale</small><b>${esc(sal || 'Sin profesor registrado')}</b></div></div>
+        <label class="f full"><span>Profesor que entra</span><input class="in" id="pca" list="pfdl" placeholder="Escribe el nombre o elige uno del directorio" value="${esc(F.a)}">${listaProfes()}</label>
+        <label class="f full"><span>Motivo del cambio</span><textarea class="in" id="pcm" rows="2" placeholder="Ejemplo: el profesor ya no tiene disponibilidad; el área académica designa a la nueva profesora.">${esc(F.motivo)}</textarea></label>
+        <label class="f full pfchk"><input type="checkbox" id="pcr" ${F.req ? 'checked' : ''}> El módulo requiere actualización de contenido (videos, material del profesor, datos del profesor)</label>` : ''}
+      </div>
+      <div class="sh-f"><button class="btn" data-close>Cancelar</button><button class="btn dark" id="pcok" ${p ? '' : 'disabled'}>Registrar cambio</button></div>`);
+    const g = id => document.getElementById(id), lee = () => { if (g('pca')) { F.a = g('pca').value.trim(); F.motivo = g('pcm').value.trim(); F.req = g('pcr').checked; } };
+    g('pcp').onchange = e => { lee(); F.pid = e.target.value; F.u = ''; pinta(); };
+    if (!p) return;
+    g('pcu').onchange = e => { lee(); F.u = e.target.value; pinta(); };
+    g('pcd').onchange = e => { lee(); F.desde = e.target.value; pinta(); };
+    g('pcok').onclick = () => {
+      lee();
+      if (!F.a) { toast('Escribe el nombre del profesor que entra.'); return; }
+      if (pfNorm(F.a) === pfNorm(sal)) { toast('El profesor que entra es el mismo que el actual.'); return; }
+      const gen = +F.desde, gx2 = sq.find(x => +x.gen === gen);
+      if (gx2) sq.filter(x => x.ap >= gx2.ap).forEach(x => { PF.asig[x.id] = { ...(PF.asig[x.id] || {}), [F.u]: F.a }; });
+      else { PF.plan = PF.plan.filter(x => !(x.pid === p.id && x.u === F.u && +x.desde === gen)); PF.plan.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), pid: p.id, u: F.u, a: F.a, desde: gen, motivo: F.motivo, f: HOY, por: S.yo }); }
+      PF.est[`${p.id}|${F.u}|${gen}`] = { st: F.req ? 'Por actualizar' : 'No requiere actualización', motivo: F.motivo, f: HOY, por: S.yo };
+      if (!pfGuardar()) return;
+      closeSheet(); toast(`Cambio registrado: ${p.nom} ${F.u} desde G${gen}`);
+      PF.pid = p.id; PG.view = 'profp'; S.view = 'prog'; render();
+    };
+  };
+  pinta();
+}
+function celdaForm(gid, u) {
+  const g = GENS.find(x => x.id === gid); if (!g) return; const p = progDe(g), n = profDe(g, u), man = (PF.asig[gid] || {})[u];
+  openSheet(`<div class="sh-h"><h2>${esc(p.nom)} G${g.gen} · ${u}</h2><span class="sub">${esc(nomUnidad(p, u))}</span>${X}</div>
+    <div class="fg"><label class="f full"><span>Profesor de esta generación</span><input class="in" id="pce" list="pfdl" value="${esc(n)}">${listaProfes()}</label></div>
+    <p class="pghint">Corrige solo esta generación. Para un reemplazo que siga en las siguientes generaciones usa "Registrar cambio de profesor".</p>
+    <div class="sh-f">${man ? '<button class="btn" id="pcx">Volver al dato del calendario</button>' : ''}<button class="btn" data-close>Cancelar</button><button class="btn dark" id="pcok">Guardar</button></div>`);
+  document.getElementById('pcok').onclick = () => { const v = document.getElementById('pce').value.trim(); if (!v) { toast('Escribe el nombre del profesor.'); return; } PF.asig[gid] = { ...(PF.asig[gid] || {}), [u]: v }; pfGuardar(); closeSheet(); toast('Profesor actualizado'); render(); };
+  if (document.getElementById('pcx')) document.getElementById('pcx').onclick = () => { delete PF.asig[gid][u]; pfGuardar(); closeSheet(); render(); };
+}
+function profesorDetalle(k) {
+  const d = directorio().find(x => x.k === k); if (!d) return;
+  const ed = pfEdita(S.yo), porP = {};
+  [...d.vig, ...d.hist].forEach(v => { (porP[v.p.id] = porP[v.p.id] || { p: v.p, vig: [], hist: [] })[v.vig ? 'vig' : 'hist'].push(v); });
+  openSheet(`<div class="sh-h"><h2>${esc(d.n)}</h2><span class="sub">${d.vig.length ? `Activo en ${d.progs.length} programa(s)` : 'Sin asignación vigente'}</span>${X}</div>
+    <div class="pghero pfhero">${pfAv(d.n, 96)}<div class="pghero-a"><b>Fotografía</b><small>Se muestra en la plantilla, en los programas y en los cambios de profesor.</small>
+      ${ed ? `<div class="pghero-b"><label class="btn sm"><input type="file" accept="image/*" id="pffo" hidden>${PF.foto[k] ? 'Cambiar foto' : 'Subir foto'}</label>${PF.foto[k] ? '<button class="btn sm" id="pffx">Quitar</button>' : ''}</div>` : ''}</div></div>
+    <h3 class="sh3">Programas y módulos</h3>
+    <div class="pfpl">${Object.values(porP).map(x => `<div class="pfpl-r" style="--c:${colorDe(x.p.inst)}"><div class="pfpl-h"><span class="pgnom">${esc(x.p.nom)}</span><b>${esc(x.p.n)}</b><span class="ichip" style="--c:${colorDe(x.p.inst)}">${esc(x.p.inst)}</span></div>
+      ${x.vig.map(v => `<div class="pfpl-m"><span class="pfok">Vigente</span>${v.u} · ${esc(nomUnidad(x.p, v.u))}</div>`).join('')}
+      ${[...new Set(x.hist.map(v => v.u))].map(u => `<div class="pfpl-m h"><span>Anterior</span>${u} · ${esc(nomUnidad(x.p, u))} · ${x.hist.filter(v => v.u === u).map(v => 'G' + v.gen).join(', ')}</div>`).join('')}</div>`).join('')}</div>
+    <div class="sh-f"><button class="btn" data-close>Cerrar</button></div>`);
+  if (!ed) return;
+  document.getElementById('pffo').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { PF.foto[k] = await leerImagen(f, 320); if (pfGuardarFoto(k)) toast('Fotografía actualizada'); else delete PF.foto[k]; } catch (er) { toast('No se pudo leer la imagen.'); } profesorDetalle(k); render(); };
+  if (document.getElementById('pffx')) document.getElementById('pffx').onclick = () => { delete PF.foto[k]; pfGuardarFoto(k); profesorDetalle(k); render(); };
+}
+function pfGuardarFoto(k) { return pfGuardar(); }
+function crearProyActualizacion(key) {
+  const c = cambios().find(x => x.key === key); if (!c) return;
+  proyectoForm();
+  const g = id => document.getElementById(id), sel = (el, v) => { if (!el) return; const o = [...el.options].find(x => x.value === v || x.text === v); if (o) { el.value = o.value; el.dispatchEvent(new Event('change')); } };
+  if (g('fn')) g('fn').value = `Actualización ${c.p.nom} ${c.u} · ${c.a}`;
+  sel(g('ft'), 'Programa en actualización');
+  const fi = g('fi'); if (fi) { const m = marcaDe(c.p.inst); const o = [...fi.options].find(x => x.text === c.p.inst) || [...fi.options].find(x => x.text.toUpperCase().startsWith(m.toUpperCase())); if (o) fi.value = o.value; }
+  sel(g('fa'), 'Académico');
+  const n = g('pmnum'); if (n) { n.value = 1; n.dispatchEvent(new Event('change')); const m = document.querySelector('[data-mn="0"]'); if (m) m.value = `${c.u} · ${nomUnidad(c.p, c.u)}`; }
+  const ok = g('fok'), orig = ok.onclick, antes = PROY.length;
+  ok.onclick = () => { orig(); if (PROY.length > antes) { const pj2 = PROY[PROY.length - 1]; PF.est[key] = { ...(PF.est[key] || {}), st: 'En actualización', proy: pj2.id }; pfGuardar(); render(); } };
+}
+
+// ---------- integración con Programas ----------
+const _renderProgPf0 = renderProg;
+renderProg = function () { if (PG.view === 'prof' || PG.view === 'profp') { cargarProgramas(); return renderProfes(); } return _renderProgPf0(); };
+const _mosaicosPf0 = mosaicos;
+mosaicos = function () {
+  pfCargar();
+  const html = _mosaicosPf0(), cs = cambios(), pend = cs.filter(pendiente), urg = pend.filter(c => c.dias != null && c.dias <= 21), dir = directorio(), act = dir.filter(d => d.vig.length);
+  const caras = act.slice().sort((a, b) => (PF.foto[b.k] ? 1 : 0) - (PF.foto[a.k] ? 1 : 0) || b.vig.length - a.vig.length).slice(0, 7);
+  return html.replace(/<\/div>\s*$/, `<button class="pgtile prof" id="pgprof">
+      <div class="pgt-txt"><span class="pgt-k">Plantilla de profesores</span><b>Profesores por programa y generación</b><small>Quién imparte cada módulo, cambios de profesor entre generaciones y módulos que hay que actualizar, con sus calendarios.</small>
+        <div class="pgt-st"><span><b>${act.length}</b>profesores activos</span><span><b>${pend.length}</b>módulos por actualizar</span><span><b>${urg.length}</b>prioridad en 21 días</span></div></div>
+      <div class="pgt-art faces" aria-hidden="true">${caras.map(d => pfAv(d.n, 54)).join('')}</div>
+      <span class="pgt-go">Abrir plantilla <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></button>
+  </div>`);
+};
+const _renderProgPf1 = renderProg;
+renderProg = function () { _renderProgPf1(); const b = document.getElementById('pgprof'); if (b) b.onclick = () => { PG.view = 'prof'; PF.tab = 'prog'; render(); }; };
+
 /* =====================================================================
    PROGRAMAS · conexión con Supabase (producción)
    Tablas: prg_catalogo, prg_generaciones, prg_estado, prg_feed, prg_ajustes, solicitudes
@@ -3436,6 +3762,56 @@ eventosDelDia = function (k, f) {
 };
 const _cierreDia0 = cierreDia;
 cierreDia = async function () { await cargarMovs(); _cierreDia0(); };
+
+/* ===== v1.8 · Plantilla de profesores · guardado en Supabase (tabla prg_prof y fotos en almacenamiento) ===== */
+const PF_SNAP = {};
+const pfFilas = () => {
+  const r = {};
+  Object.entries(PF.asig).forEach(([gid, o]) => Object.entries(o || {}).forEach(([u, p]) => { if (p) r[`a|${gid}|${u}`] = { gid, u, p }; }));
+  PF.plan.forEach(x => { r[`p|${x.id}`] = x; });
+  Object.entries(PF.est).forEach(([k, v]) => { r[`e|${k}`] = v; });
+  Object.entries(PF.foto).forEach(([k, v]) => { if (v && !String(v).startsWith('data:')) r[`f|${k}`] = { url: v }; });
+  return r;
+};
+async function pfCargarDB() {
+  let rows = [];
+  try { rows = await q(SB.from('prg_prof').select('id, data')); } catch (e) { console.warn('Plantilla de profesores: falta la tabla de la versión 1.8', e); return; }
+  vaciar(PF.asig); vaciar(PF.est); vaciar(PF.foto); PF.plan.length = 0; vaciar(PF_SNAP);
+  rows.forEach(r => {
+    const [t, ...k] = r.id.split('|'), d = r.data || {};
+    if (t === 'a') (PF.asig[d.gid] = PF.asig[d.gid] || {})[d.u] = d.p;
+    else if (t === 'p') PF.plan.push(d);
+    else if (t === 'e') PF.est[k.join('|')] = d;
+    else if (t === 'f') PF.foto[k.join('|')] = d.url;
+    PF_SNAP[r.id] = JSON.stringify(d);
+  });
+}
+pfCargar = function () { PF_CARGADO = true; };
+const _cargarPf0 = cargar;
+cargar = async function () { await _cargarPf0(); await pfCargarDB(); };
+pfGuardar = function () {
+  const r = pfFilas(), cambia = Object.entries(r).filter(([k, v]) => JSON.stringify(v) !== PF_SNAP[k]), quita = Object.keys(PF_SNAP).filter(k => !(k in r));
+  if (!cambia.length && !quita.length) return true;
+  cambia.forEach(([k, v]) => { PF_SNAP[k] = JSON.stringify(v); }); quita.forEach(k => { delete PF_SNAP[k]; });
+  (async () => {
+    if (cambia.length) await q(SB.from('prg_prof').upsert(cambia.map(([id, data]) => ({ id, data, updated_by: S.yo, updated_at: new Date().toISOString() }))));
+    if (quita.length) await q(SB.from('prg_prof').delete().in('id', quita));
+  })().catch(e => { console.error(e); toast('No se pudo guardar en la plantilla de profesores: ' + (e.message || 'revisa tu conexión')); recargar(); });
+  return true;
+};
+pfGuardarFoto = function (k) {
+  const v = PF.foto[k];
+  if (v && String(v).startsWith('data:')) {
+    (async () => {
+      const path = `prf/${k.replace(/[^a-z0-9]/gi, '')}-${Date.now()}.webp`;
+      const { error } = await SB.storage.from('portadas').upload(path, dataABlob(v), { contentType: 'image/webp', upsert: true }); if (error) throw error;
+      PF.foto[k] = SB.storage.from('portadas').getPublicUrl(path).data.publicUrl;
+      pfGuardar(); render();
+    })().catch(e => { console.error(e); toast('No se pudo subir la fotografía: ' + (e.message || 'revisa tu conexión')); delete PF.foto[k]; render(); });
+    return true;
+  }
+  return pfGuardar();
+};
 
 iniciar();
 })();
