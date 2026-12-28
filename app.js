@@ -3935,6 +3935,229 @@ async function autoImport() {
 const _renderImp0 = render;
 render = function () { _renderImp0(); if (!IMP.ok) setTimeout(autoImport, 0); };
 
+// ===================== Auditoría de Schoology (CRM de revisión) =====================
+// La administradora maestra marca lo que no está en orden aunque Gestión lo haya dado por bueno.
+// Gestión recibe aviso de cada corrección, la marca como corregida y la maestra la valida o la reabre.
+// "Terminar revisión" junta todo lo pedido en la revisión y lo manda en un solo correo a la maestra.
+const AU = { h: [], rev: null, revs: [], f: { est: 'abiertas', q: '' } };
+const AU_EST = { 'Pendiente': '#D6453D', 'Corregido': '#D99A12', 'Validado': '#2E8B57' };
+const esAuditora = k => !!PERS[k] && !!PERS[k].maestra;
+const esGesSch = k => !!PERS[k] && !PERS[k].off && ((typeof esGes === 'function' && esGes(k)) || PG.coord === k);
+const auId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const ahoraH = () => { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+let AU_CARGADO = false;
+function auCargar() {
+  if (AU_CARGADO) return; AU_CARGADO = true;
+  try { const s = JSON.parse(localStorage.getItem('id-auditoria-v1') || 'null'); if (s) { AU.h.push(...(s.h || [])); AU.rev = s.rev || null; AU.revs.push(...(s.revs || [])); } } catch (e) { }
+}
+function auGuardar() { try { localStorage.setItem('id-auditoria-v1', JSON.stringify({ h: AU.h, rev: AU.rev, revs: AU.revs })); } catch (e) { } }
+function auAvisar(tipo, h) { } // en producción la base envía los avisos
+const auDe = gid => AU.h.filter(x => x.gid === gid);
+const auAbiertos = gid => auDe(gid).filter(x => x.est !== 'Validado');
+const auDeRef = (gid, ref) => auDe(gid).filter(x => x.ref === ref && x.est !== 'Validado').slice(-1)[0];
+const auCorregir = () => AU.h.filter(x => x.est === 'Pendiente');
+const auValidar = () => AU.h.filter(x => x.est === 'Corregido');
+const auEtq = h => { const g = GENS.find(x => x.id === h.gid); return g ? `${etiquetaGen(g)} · ${g.n}` : h.gid; };
+const auChip = est => `<span class="auchip" style="--c:${AU_EST[est]}">${est === 'Corregido' ? 'Corregido · por validar' : est}</span>`;
+
+// ---------- registrar una observación ----------
+function auNueva(gid, ref, item, volver) {
+  const g = GENS.find(x => x.id === gid); if (!g) return;
+  openSheet(`<div class="sh-h"><h2>No está en orden</h2><span class="sub">${esc(auEtq({ gid }))}</span>${X}</div>
+    ${item ? `<div class="aubox"><small>Elemento</small><b>${esc(item)}</b></div>` : ''}
+    <div class="fg"><label class="f full"><span>¿Qué necesita modificarse en Schoology?</span><textarea class="in" id="aun" rows="3" placeholder="Ejemplo: el video del tema 2 no corresponde al módulo; la tarea no tiene la rúbrica; la carpeta del profesor está vacía."></textarea></label>
+      <label class="f"><span>Prioridad</span><select class="in" id="aup"><option>Alta</option><option selected>Media</option><option>Baja</option></select></label></div>
+    <p class="pghint">${ref.startsWith('ck|') ? 'El elemento se desmarca del checklist y ' : ''}${PG.ok[gid] ? 'la confirmación "Todo está en plataforma" se retira hasta que se corrija. ' : ''}${esc((PERS[PG.coord] || {}).n || 'Gestión')} recibe un correo con esta observación en este momento y un recordatorio cada 4 horas mientras siga pendiente.</p>
+    <div class="sh-f"><button class="btn" id="aux">Cancelar</button><button class="btn dark" id="auok">Registrar observación</button></div>`);
+  document.getElementById('aux').onclick = () => volver ? volver() : closeSheet();
+  document.getElementById('auok').onclick = () => {
+    const nota = document.getElementById('aun').value.trim(); if (!nota) { toast('Escribe qué necesita modificarse.'); return; }
+    if (!AU.rev) AU.rev = { id: 'rev-' + auId(), ini: HOY, h: ahoraH(), por: S.yo };
+    const h = { id: 'h-' + auId(), gid, etq: auEtq({ gid }), ref, item: item || 'Observación general', nota, pri: document.getElementById('aup').value, est: 'Pendiente', por: S.yo, f: HOY, h: ahoraH(), rev: AU.rev.id, hist: [{ t: 'Observación', por: S.yo, f: HOY, h: ahoraH(), nota }] };
+    AU.h.push(h);
+    if (ref.startsWith('ck|')) { const st = PG.chk[gid] = PG.chk[gid] || {}; delete st[ref.slice(3)]; }
+    if (ref.startsWith('pub|')) delete PG.pub[`${gid}|${ref.slice(4)}`];
+    if (PG.ok[gid]) delete PG.ok[gid];
+    guardarPG(); auGuardar(); auAvisar('nuevo', h);
+    toast(`Observación registrada · se envió el correo a ${(PERS[PG.coord] || {}).n || 'Gestión'}`);
+    volver ? volver() : closeSheet(); render();
+  };
+}
+// ---------- cambiar el estatus ----------
+function auAccion(id, accion, volver) {
+  const h = AU.h.find(x => x.id === id); if (!h) return;
+  const T = { corr: ['Marcar como corregido', 'Describe qué corregiste (opcional)', 'Corregido'], val: ['Validar corrección', 'Comentario (opcional)', 'Validado'], reab: ['Reabrir observación', '¿Qué sigue sin estar en orden?', 'Pendiente'] }[accion];
+  openSheet(`<div class="sh-h"><h2>${T[0]}</h2><span class="sub">${esc(auEtq(h))}</span>${X}</div>
+    <div class="aubox"><small>${esc(h.item)}</small><b>${esc(h.nota)}</b></div>
+    <div class="fg"><label class="f full"><span>${T[1]}</span><textarea class="in" id="aun" rows="2"></textarea></label></div>
+    <div class="sh-f"><button class="btn" id="aux">Cancelar</button><button class="btn dark" id="auok">${T[0]}</button></div>`);
+  document.getElementById('aux').onclick = () => volver ? volver() : closeSheet();
+  document.getElementById('auok').onclick = () => {
+    const nota = document.getElementById('aun').value.trim();
+    if (accion === 'reab' && !nota) { toast('Escribe qué sigue pendiente.'); return; }
+    h.est = T[2]; h.hist.push({ t: T[0], por: S.yo, f: HOY, h: ahoraH(), nota });
+    if (accion === 'corr') { h.fc = HOY; if (h.ref.startsWith('ck|')) { (PG.chk[h.gid] = PG.chk[h.gid] || {})[h.ref.slice(3)] = 1; } if (h.ref.startsWith('pub|')) PG.pub[`${h.gid}|${h.ref.slice(4)}`] = HOY; }
+    if (accion === 'val') h.fv = HOY;
+    if (accion === 'reab') { h.nota = nota; if (h.ref.startsWith('ck|')) delete (PG.chk[h.gid] || {})[h.ref.slice(3)]; }
+    guardarPG(); auGuardar(); auAvisar(accion, h);
+    toast(accion === 'corr' ? 'Marcado como corregido · se avisó para validar' : accion === 'val' ? 'Corrección validada' : 'Observación reabierta · se notificó a Gestión');
+    volver ? volver() : closeSheet(); render();
+  };
+}
+// ---------- terminar revisión: un solo correo ----------
+function auCorreoHtml(rev, hs) {
+  const porGen = {}; hs.forEach(h => { (porGen[h.gid] = porGen[h.gid] || []).push(h); });
+  const fila = h => `<tr><td style="padding:8px 0;border-bottom:1px solid #E3E8EC;font-size:13px;color:#0F1F2B;"><b>${esc(h.item)}</b><div style="font-size:12px;color:#6A7782;margin-top:2px;">${esc(h.nota)}</div></td><td align="right" valign="top" style="padding:8px 0 8px 8px;border-bottom:1px solid #E3E8EC;"><span style="background:#F2F5F7;color:${AU_EST[h.est]};border-radius:8px;padding:3px 8px;font-size:11.5px;font-weight:bold;white-space:nowrap;">${h.est} · ${h.pri}</span></td></tr>`;
+  return Object.entries(porGen).map(([gid, l]) => `<tr><td style="padding:14px 22px 4px;"><div style="font-size:14px;font-weight:bold;color:#14394D;">${esc(auEtq({ gid }))}</div><div style="font-size:12px;color:#6A7782;">${l.length} observación(es)</div></td></tr><tr><td style="padding:0 22px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${l.map(fila).join('')}</table></td></tr>`).join('');
+}
+function auTerminar() {
+  const rev = AU.rev; if (!rev) return;
+  const hs = AU.h.filter(h => h.rev === rev.id), gens = [...new Set(hs.map(h => h.gid))], yo = PERS[S.yo], ges = PERS[PG.coord] || {};
+  const n = e => hs.filter(h => h.est === e).length;
+  openSheet(`<div class="sh-h"><h2>Terminar revisión</h2><span class="sub">Iniciada el ${flarga(rev.ini)} a las ${rev.h} · ${hs.length} observación(es) en ${gens.length} generación(es)</span>${X}</div>
+    <div class="impk"><div><b>${hs.length}</b><small>observaciones</small></div><div><b>${n('Pendiente')}</b><small>pendientes</small></div><div><b>${n('Corregido')}</b><small>corregidas por validar</small></div><div><b>${n('Validado')}</b><small>validadas</small></div></div>
+    <div class="pgmail"><div class="pgmail-h"><div><small>Para</small><b>${esc(yo.n)}${yo.email ? ` · ${esc(yo.email)}` : ''}</b></div><div><small>Asunto</small><b>Revisión de Schoology · ${hs.length} observación(es) · ${fs(HOY)}</b></div></div>
+      <div class="pgmail-b"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="aumail">${auCorreoHtml(rev, hs)}</table></div></div>
+    <p class="pghint">${esc(ges.n || 'Gestión')} ya recibió un correo por cada observación y le llega un recordatorio cada 4 horas de lo que siga pendiente.</p>
+    <div class="sh-f"><button class="btn" data-close>Seguir revisando</button><button class="btn dark" id="auend">Terminar y enviarme el correo</button></div>`, true);
+  document.getElementById('auend').onclick = () => {
+    rev.fin = HOY; rev.hf = ahoraH(); rev.n = hs.length; rev.html = auCorreoHtml(rev, hs); rev.resumen = `${hs.length} observación(es) en ${gens.length} generación(es): ${n('Pendiente')} pendientes, ${n('Corregido')} corregidas por validar, ${n('Validado')} validadas.`;
+    AU.revs.push(rev); AU.rev = null; auGuardar(); auAvisar('fin', rev);
+    closeSheet(); toast('Revisión terminada · el resumen llega a tu correo'); render();
+  };
+}
+
+// ---------- panel dentro del detalle de la generación y del módulo ----------
+function auPanel(g, volver) {
+  const sh = document.getElementById('sheet'); if (!sh || !g) return;
+  const aud = esAuditora(S.yo), ges = esGesSch(S.yo), hs = auDe(g.id).filter(h => h.est !== 'Validado' || h.fv === HOY);
+  // Marcar cada elemento del checklist
+  sh.querySelectorAll('.pgck').forEach(l => {
+    const inp = l.querySelector('[data-ck]'); const key = inp ? inp.dataset.ck : null; if (!key) return;
+    const h = auDeRef(g.id, 'ck|' + key);
+    if (h) { l.classList.add('aud', h.est === 'Corregido' ? 'corr' : 'pend'); l.insertAdjacentHTML('beforeend', `<span class="aunote">${h.est === 'Corregido' ? 'Corregido · por validar' : 'Auditoría'}: ${esc(h.nota)}</span>`); }
+    if (aud && !h) { l.insertAdjacentHTML('beforeend', `<button type="button" class="auflag" title="No está en orden" data-auf="${esc(key)}">✕</button>`); }
+  });
+  sh.querySelectorAll('[data-auf]').forEach(b => b.onclick = e => { e.preventDefault(); e.stopPropagation(); const l = b.closest('.pgck'); const item = [...l.querySelectorAll('.ty,.nm')].map(x => x.textContent).join(' · '); auNueva(g.id, 'ck|' + b.dataset.auf, item, volver); });
+  if (!aud && !hs.length) return;
+  const ancla = sh.querySelector('.pgpub'); if (!ancla) return;
+  ancla.insertAdjacentHTML('afterend', `<div class="aupanel"><div class="aupanel-h"><b>Auditoría de Schoology</b>${hs.length ? `<span>${hs.filter(h => h.est === 'Pendiente').length} pendiente(s) · ${hs.filter(h => h.est === 'Corregido').length} por validar</span>` : '<span>Sin observaciones abiertas</span>'}
+      ${aud ? '<button class="btn sm" id="augen">+ Observación general</button>' : ''}</div>
+    ${hs.map(h => `<div class="auit" style="--c:${AU_EST[h.est]}"><div class="auit-t">${auChip(h.est)}<small>${esc(h.item)} · ${h.pri} · ${fs(h.f)}</small><b>${esc(h.nota)}</b>${h.hist.length > 1 ? `<em>${esc(h.hist[h.hist.length - 1].t)}${h.hist[h.hist.length - 1].nota ? ': ' + esc(h.hist[h.hist.length - 1].nota) : ''} · ${esc((PERS[h.hist[h.hist.length - 1].por] || {}).n || '')}</em>` : ''}</div>
+      <div class="auit-b">${ges && h.est === 'Pendiente' ? `<button class="btn sm dark" data-auc="${h.id}">Ya lo corregí</button>` : ''}${aud && h.est === 'Corregido' ? `<button class="btn sm dark" data-auv="${h.id}">Validar</button><button class="btn sm" data-aur="${h.id}">Reabrir</button>` : ''}</div></div>`).join('')}</div>`);
+  if (sh.querySelector('#augen')) sh.querySelector('#augen').onclick = () => auNueva(g.id, 'gen', '', volver);
+  sh.querySelectorAll('[data-auc]').forEach(b => b.onclick = () => auAccion(b.dataset.auc, 'corr', volver));
+  sh.querySelectorAll('[data-auv]').forEach(b => b.onclick = () => auAccion(b.dataset.auv, 'val', volver));
+  sh.querySelectorAll('[data-aur]').forEach(b => b.onclick = () => auAccion(b.dataset.aur, 'reab', volver));
+}
+function auMontar() {
+  const sh = document.getElementById('sheet'), c = AU.ctx; if (!sh || !c || sh.querySelector('[data-aumark]')) return;
+  if (c.u ? !sh.querySelector('.pggr') : !sh.querySelector('.pgchk')) return;
+  const g = GENS.find(x => x.id === c.id); if (!g) return;
+  sh.insertAdjacentHTML('afterbegin', '<i data-aumark hidden></i>');
+  const volver = c.u ? () => modDetalle(c.id, c.u) : () => genDetalle(c.id, c.foco);
+  auPanel(g, volver);
+  if (!c.u) return;
+  const pub = sh.querySelector('.pgpub'); if (!pub) return;
+  const h = auDeRef(c.id, 'pub|' + c.u);
+  if (h) pub.insertAdjacentHTML('beforeend', `<span class="aunote blk">${h.est === 'Corregido' ? 'Corregido · por validar' : 'Auditoría'}: ${esc(h.nota)}</span>`);
+  else if (esAuditora(S.yo) && PG.pub[`${c.id}|${c.u}`]) { pub.insertAdjacentHTML('beforeend', '<button class="btn sm aupubx" id="aupub">No está en orden</button>'); sh.querySelector('#aupub').onclick = () => auNueva(c.id, 'pub|' + c.u, `Publicación del ${c.u.replace(/^M/, 'módulo ')}`, volver); }
+}
+let AU_OBS = null;
+function auObservar() { const sh = document.getElementById('sheet'); if (!sh || AU_OBS) return; AU_OBS = new MutationObserver(() => auMontar()); AU_OBS.observe(sh, { childList: true }); }
+const _genDetalleAu0 = genDetalle;
+genDetalle = function (id, foco) { auCargar(); AU.ctx = { id, foco }; _genDetalleAu0(id, foco); auObservar(); auMontar(); };
+const _modDetalleAu0 = modDetalle;
+modDetalle = function (id, u) { auCargar(); AU.ctx = { id, u }; _modDetalleAu0(id, u); auObservar(); auMontar(); };
+
+// ---------- vista CRM de auditoría ----------
+function renderAuditoria() {
+  auCargar();
+  const aud = esAuditora(S.yo), ges = esGesSch(S.yo), F = AU.f, q = (F.q || '').toLowerCase();
+  const l = AU.h.filter(h => (F.est === 'abiertas' ? h.est !== 'Validado' : F.est === 'todas' ? true : h.est === F.est) && (!q || `${auEtq(h)} ${h.item} ${h.nota}`.toLowerCase().includes(q)))
+    .sort((a, b) => ({ Pendiente: 0, Corregido: 1, Validado: 2 }[a.est] - { Pendiente: 0, Corregido: 1, Validado: 2 }[b.est]) || ({ Alta: 0, Media: 1, Baja: 2 }[a.pri] - { Alta: 0, Media: 1, Baja: 2 }[b.pri]) || b.f.localeCompare(a.f));
+  const rv = AU.rev ? AU.h.filter(h => h.rev === AU.rev.id) : [];
+  document.getElementById('main').innerHTML = `
+    <div class="top"><h1>Auditoría de Schoology</h1><span class="date"><button class="pgback" id="pgbk">‹ Aperturas</button> · Revisión de lo que Gestión confirmó en plataforma</span>
+      <div class="acts">${aud && AU.rev ? `<button class="btn dark" id="auend0">Terminar revisión · ${rv.length}</button>` : ''}</div></div>
+    ${aud ? `<div class="aurev ${AU.rev ? 'on' : ''}">${AU.rev ? `<b>Revisión en curso</b><span>Iniciada el ${flarga(AU.rev.ini)} a las ${AU.rev.h} · ${rv.length} observación(es). Gestión recibe un correo por cada una; al terminar te llega a ti todo en un solo correo.</span>` : '<b>Sin revisión en curso</b><span>Se abre sola al registrar tu primera observación: entra a una generación en Aperturas y marca con ✕ lo que no esté en orden.</span>'}</div>` : ''}
+    <section class="band pgband"><div class="kp">
+      <div class="kpi"><div class="l"><span>!</span>Pendientes de corregir</div><b>${auCorregir().length}</b><em>en Schoology</em></div>
+      <div class="kpi"><div class="l"><span>⟳</span>Corregidas por validar</div><b>${auValidar().length}</b><em>esperan tu revisión</em></div>
+      <div class="kpi"><div class="l"><span>✓</span>Validadas</div><b>${AU.h.filter(h => h.est === 'Validado').length}</b><em>cerradas</em></div>
+      <div class="kpi"><div class="l"><span>≡</span>Revisiones terminadas</div><b>${AU.revs.length}</b><em>${AU.revs.length ? `última el ${fs(AU.revs[AU.revs.length - 1].fin)}` : 'aún ninguna'}</em></div></div></section>
+    <div class="pgfap pgfap2"><label><span>Buscar</span><input class="in" id="auq" placeholder="Programa, generación u observación" value="${esc(F.q)}"></label>
+      <div class="pgvista">${[['abiertas', 'Abiertas'], ['Pendiente', 'Pendientes'], ['Corregido', 'Por validar'], ['Validado', 'Validadas'], ['todas', 'Todas']].map(([k, t]) => `<button class="${F.est === k ? 'on' : ''}" data-aue="${k}">${t}</button>`).join('')}</div></div>
+    <section class="card pftw"><div class="tw"><table class="atab pgltab autab"><thead><tr><th>Programa</th><th>Elemento</th><th>Observación</th><th>Estatus</th><th>Fecha</th><th></th></tr></thead><tbody>
+      ${l.map(h => { const g = GENS.find(x => x.id === h.gid); return `<tr data-aug="${h.gid}"><td>${g ? `<div class="pfprog">${portada(progDe(g), 'mini')}<div><span class="pgnom">${esc(g.nom)}</span><b>${esc(etiquetaGen(g))}</b></div></div>` : esc(h.gid)}</td>
+        <td><b>${esc(h.item)}</b><small class="pfsm">Prioridad ${h.pri}</small></td><td>${esc(h.nota)}${h.hist.length > 1 ? `<small class="pfsm">${esc(h.hist[h.hist.length - 1].t)}${h.hist[h.hist.length - 1].nota ? ': ' + esc(h.hist[h.hist.length - 1].nota) : ''}</small>` : ''}</td>
+        <td>${auChip(h.est)}</td><td><b>${fs(h.f)}</b>${h.fc ? `<small class="pfsm">Corregido ${fs(h.fc)}</small>` : ''}</td>
+        <td class="auacts">${ges && h.est === 'Pendiente' ? `<button class="btn sm dark" data-auc="${h.id}">Ya lo corregí</button>` : ''}${aud && h.est === 'Corregido' ? `<button class="btn sm dark" data-auv="${h.id}">Validar</button><button class="btn sm" data-aur="${h.id}">Reabrir</button>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="6"><p class="sub">No hay observaciones con este filtro.</p></td></tr>'}
+    </tbody></table></div></section>`;
+  const g = id => document.getElementById(id);
+  g('pgbk').onclick = () => { PG.view = 'ape'; render(); };
+  if (g('auend0')) g('auend0').onclick = auTerminar;
+  g('auq').oninput = e => { F.q = e.target.value; const p = e.target.selectionStart; render(); const n = g('auq'); n.focus(); n.setSelectionRange(p, p); };
+  document.querySelectorAll('[data-aue]').forEach(b => b.onclick = () => { F.est = b.dataset.aue; render(); });
+  document.querySelectorAll('[data-auc]').forEach(b => b.onclick = e => { e.stopPropagation(); auAccion(b.dataset.auc, 'corr'); });
+  document.querySelectorAll('[data-auv]').forEach(b => b.onclick = e => { e.stopPropagation(); auAccion(b.dataset.auv, 'val'); });
+  document.querySelectorAll('[data-aur]').forEach(b => b.onclick = e => { e.stopPropagation(); auAccion(b.dataset.aur, 'reab'); });
+  document.querySelectorAll('[data-aug]').forEach(r => r.onclick = () => genDetalle(r.dataset.aug));
+}
+const _renderProgAu0 = renderProg;
+renderProg = function () {
+  auCargar();
+  if (PG.view === 'aud') { cargarProgramas(); return renderAuditoria(); }
+  _renderProgAu0();
+  if (!['ape', 'apem', 'apeg'].includes(PG.view) || !(esAuditora(S.yo) || esGesSch(S.yo) || PERS[S.yo].admin)) return;
+  const acts = document.querySelector('#main .top .acts'); if (!acts) return;
+  const n = esAuditora(S.yo) ? auValidar().length : auCorregir().length;
+  acts.insertAdjacentHTML('afterbegin', `<button class="btn" id="auver">Auditoría${n ? ` <b class="aucnt">${n}</b>` : ''}</button>${esAuditora(S.yo) && AU.rev ? '<button class="btn" id="auend1">Terminar revisión</button>' : ''}`);
+  document.getElementById('auver').onclick = () => { PG.view = 'aud'; render(); };
+  if (document.getElementById('auend1')) document.getElementById('auend1').onclick = auTerminar;
+};
+// Campana: Gestión ve lo que tiene que corregir; la maestra, lo que debe validar
+const _pendAu0 = pendientesDe;
+pendientesDe = function (k) {
+  const out = _pendAu0(k); auCargar();
+  const ir = h => () => { S.view = 'prog'; render(); genDetalle(h.gid); };
+  if (esGesSch(k)) auCorregir().forEach(h => out.push({ view: 'prog', tipo: 'aud', txt: `Corregir en Schoology: ${h.item}`, det: `${auEtq(h)} · ${h.nota}`, go: ir(h), urg: h.pri === 'Alta' }));
+  if (esAuditora(k)) auValidar().forEach(h => out.push({ view: 'prog', tipo: 'audv', txt: `Validar corrección: ${h.item}`, det: `${auEtq(h)} · ${h.nota}`, go: ir(h), urg: false }));
+  return out;
+};
+if (typeof NICO !== 'undefined') Object.assign(NICO, { aud: ['✕', '#D6453D'], audv: ['✓', '#D99A12'] });
+
+/* ===== v1.8.4 · Auditoría de Schoology · guardado en Supabase (tabla prg_auditoria); los avisos los envía la base ===== */
+const AU_SNAP = {};
+const auFilas = () => {
+  const r = {};
+  AU.h.forEach(h => { r[h.id] = { gen_id: h.gid, tipo: 'h', estado: h.est, data: h }; });
+  [...AU.revs, ...(AU.rev ? [AU.rev] : [])].forEach(v => { r[v.id] = { gen_id: null, tipo: 'rev', estado: v.fin ? 'Terminada' : 'En curso', data: v }; });
+  return r;
+};
+async function auCargarDB() {
+  let rows = [];
+  try { rows = await q(SB.from('prg_auditoria').select('id, tipo, estado, data')); } catch (e) { console.warn('Auditoría: falta la tabla de la versión 1.8.4', e); return; }
+  AU.h.length = 0; AU.revs.length = 0; AU.rev = null; vaciar(AU_SNAP);
+  rows.forEach(r => {
+    const d = r.data || {};
+    if (r.tipo === 'h') AU.h.push({ ...d, est: r.estado || d.est });
+    else if (d.fin) AU.revs.push(d); else AU.rev = d;
+  });
+  AU.revs.sort((a, b) => (a.fin || '').localeCompare(b.fin || ''));
+  Object.entries(auFilas()).forEach(([k, v]) => { AU_SNAP[k] = JSON.stringify(v); });
+}
+auCargar = function () { AU_CARGADO = true; };
+const _cargarAu0 = cargar;
+cargar = async function () { await _cargarAu0(); await auCargarDB(); };
+auGuardar = function () {
+  const r = auFilas(), cambia = Object.entries(r).filter(([k, v]) => JSON.stringify(v) !== AU_SNAP[k]);
+  if (!cambia.length) return;
+  cambia.forEach(([k, v]) => { AU_SNAP[k] = JSON.stringify(v); });
+  q(SB.from('prg_auditoria').upsert(cambia.map(([id, v]) => ({ id, ...v, updated_by: S.yo, updated_at: new Date().toISOString() }))))
+    .catch(e => { console.error(e); toast('No se pudo guardar la auditoría: ' + (e.message || 'revisa tu conexión')); recargar(); });
+};
+
 revGuardarUbi = a => guardar(() => q(SB.from('actividades').update({ ubicacion: a.ubi }).eq('id', a.id)));
 iniciar();
 })();
