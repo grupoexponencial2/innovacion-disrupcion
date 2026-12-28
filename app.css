@@ -2010,3 +2010,17 @@ body.m .pgvista{margin-left:0}
 body.m .pgtile.prof .pgt-art.faces{height:auto}
 .pgopts.mes{grid-template-columns:repeat(6,minmax(0,1fr))}
 body.m .pgopts.mes{grid-template-columns:repeat(3,minmax(0,1fr))}
+/* v1.8.1 · tarea revisada: entrega de la actividad */
+.entr{margin:4px 0 14px;padding:14px;border-radius:16px;background:#EAF5DC;border:1px solid #CFE6B5;display:grid;gap:6px}
+.entr b{font-size:14.5px;color:#2F5A10}.entr small{font-size:12.5px;color:#3E5A2A;line-height:1.45}
+.entr.ok{background:var(--card-2);border-color:var(--line)}.entr.ok b{color:var(--ink)}
+.entr-r{display:flex;gap:8px;flex-wrap:wrap}.entr-r .in{flex:1 1 220px;min-width:0}
+/* v1.8.2 · actualización de aperturas */
+.impc{border-left:5px solid var(--id)}
+.impk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:6px 0 12px}
+.impk div{padding:12px;border-radius:14px;background:var(--card-2);display:grid;gap:2px}.impk b{font-size:24px}.impk small{font-size:12px;color:var(--ink-2)}
+.impn{padding:10px 12px;border-radius:12px;font-size:13px;line-height:1.5;background:#EAF5DC;color:#2F5A10}
+.impm{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.impm div{padding:9px 11px;border-radius:12px;border:1px solid var(--line);display:grid}.impm b{text-transform:capitalize;font-size:13px}.impm small{font-size:11.5px;color:var(--ink-2)}
+.impl{margin:4px 0 8px;padding-left:18px;display:grid;gap:5px;font-size:13px;line-height:1.5}
+body.m .impk{grid-template-columns:repeat(2,minmax(0,1fr))}

@@ -2066,7 +2066,7 @@ function cargarProgramas() {
   const unidad = (p, u) => { const n = u.slice(1); return (p && p.units[+n - 1]) || null; };
   PRG_DATA.gens.forEach(g => {
     const p = CATP.find(x => x.id === g.pid);
-    GENS.push({ ...g, id: `${g.pid}-g${g.gen}${g.mod ? '-m' + g.mod : ''}`, n: p ? p.n : g.nom, mes: mesAp(g.ap) });
+    GENS.push({ ...g, id: `${g.pid}-g${g.gen}${g.mod ? '-m' + g.mod : ''}`, n: p ? p.n : g.nom, mes: g.mesFijo || mesAp(g.ap) });
   });
   try { const s = JSON.parse(localStorage.getItem('id-programas-v3') || 'null'); if (s) { Object.assign(PG.chk, s.chk || {}); if (s.coord) PG.coord = s.coord; Object.assign(PG.ok, s.ok || {}); if (Array.isArray(s.feed)) PG.feed.push(...s.feed); Object.assign(PG.pub, s.pub || {}); (s.nuevosP || []).forEach(p => { if (!CATP.some(x => x.id === p.id)) CATP.push(p); }); (s.nuevasG || []).forEach(g => { if (!GENS.some(x => x.id === g.id)) GENS.push(g); }); Object.entries(s.tpls || {}).forEach(([id, t]) => { const p = CATP.find(x => x.id === id); if (p) { p.tpl = t; p.tplEd = true; } }); } } catch (e) { }
   try { const im = JSON.parse(localStorage.getItem('id-programas-img') || 'null'); if (im) { Object.assign(IMG.cov, im.cov || {}); Object.assign(IMG.logo, im.logo || {}); } } catch (e) { }
@@ -2961,7 +2961,7 @@ function editarFechas(id) {
   ap.oninput = () => { document.getElementById('efmes').textContent = mesNombre(mesAp(ap.value) || g.mes).replace(/^./, c => c.toUpperCase()); };
   document.getElementById('efok').onclick = () => {
     if (!ap.value) { toast('Escribe la fecha de apertura.'); return; }
-    const antes = g.ap; g.ap = ap.value; g.mes = mesAp(g.ap);
+    const antes = g.ap; g.ap = ap.value; g.mes = g.mesFijo || mesAp(g.ap);
     document.querySelectorAll('[data-ef]').forEach(x => { const e = g.ev[+x.dataset.ef]; e.f = x.value || e.f; });
     document.querySelectorAll('[data-eh]').forEach(x => { const e = g.ev[+x.dataset.eh]; e.h = x.value || ''; });
     const evAp = g.ev.find(e => e.t === 'Apertura del programa'); if (evAp && evAp.f === antes) evAp.f = g.ap;
@@ -3623,7 +3623,7 @@ async function cargarPRG() {
   vaciar(CATP); vaciar(GENS); vaciar(PG.chk); vaciar(PG.ok); vaciar(PG.pub); PG.feed.length = 0;
   vaciar(SNAP.cat); vaciar(SNAP.gen); vaciar(SNAP.est);
   cat.sort((a, b) => a.nom.localeCompare(b.nom)).forEach(r => { CATP.push(r.data); SNAP.cat[r.data.id] = JSON.stringify(r.data); });
-  gens.forEach(r => { r.data.mes = mesAp(r.data.ap); GENS.push(r.data); SNAP.gen[r.data.id] = JSON.stringify(r.data); });
+  gens.forEach(r => { r.data.mes = r.data.mesFijo || mesAp(r.data.ap); GENS.push(r.data); SNAP.gen[r.data.id] = JSON.stringify(r.data); });
   GENS.sort((a, b) => (a.ap || '').localeCompare(b.ap || '') || a.nom.localeCompare(b.nom));
   est.forEach(r => { if (r.chk && Object.keys(r.chk).length) PG.chk[r.gen_id] = r.chk; if (r.ok) PG.ok[r.gen_id] = r.ok; Object.entries(r.pub || {}).forEach(([u, v]) => { PG.pub[`${r.gen_id}|${u}`] = v; }); });
   GENS.forEach(g => { SNAP.est[g.id] = JSON.stringify(estRow(g.id)); });
@@ -3813,5 +3813,111 @@ pfGuardarFoto = function (k) {
   return pfGuardar();
 };
 
+// ===== v1.8.1 · Tarea revisada: la persona responsable debe colocar o entregar la actividad desarrollada =====
+const porEntregar = k => A.filter(a => a.r === k && a.st === 'Terminado' && a.sup && a.sup !== k && !String(a.ubi || '').trim() && (!a.fdone || a.fdone >= add(HOY, -21)));
+NICO.entr = ['⇪', '#2E9E62'];
+const _pendRev0 = pendientesDe;
+pendientesDe = function (k) {
+  const out = _pendRev0(k);
+  if (PERS[k] && !PERS[k].ext) porEntregar(k).forEach(a => out.push({ view: 'proy', tipo: 'entr', txt: `Tu tarea ya fue revisada: ${a.t}`, det: `Asegúrate de colocar o entregar la actividad desarrollada · ${pj(a.p).n}`, go: () => { S.view = 'proy'; render(); actividad(a.id); }, urg: true }));
+  return out;
+};
+function revGuardarUbi(a) { if (typeof save === 'function') save(); }
+const _actRev0 = actividad;
+actividad = function (id) {
+  _actRev0(id);
+  const a = A.find(x => x.id === id), sh = document.getElementById('sheet'), pie = sh && (sh.querySelector('.sh-h') || sh.querySelector('.sh-f'));
+  if (!a || a.st !== 'Terminado' || a.r !== S.yo || !pie || sh.querySelector('.entr')) return;
+  const ya = String(a.ubi || '').trim();
+  pie.insertAdjacentHTML(pie.classList.contains('sh-h') ? 'afterend' : 'beforebegin', `<div class="entr ${ya ? 'ok' : ''}"><b>${ya ? 'Actividad entregada ✓' : 'Tu tarea ya fue revisada'}</b>
+    <small>${ya ? 'Puedes actualizar el link o la ubicación del entregable final.' : 'Asegúrate de colocar o entregar la actividad desarrollada: pega el link o la ubicación del archivo final.'}</small>
+    <div class="entr-r"><input class="in" id="entu" placeholder="Link o ubicación del entregable final" value="${esc(ya)}"><button class="btn dark" id="entok">${ya ? 'Actualizar' : 'Guardar entrega'}</button></div></div>`);
+  document.getElementById('entok').onclick = () => {
+    const v = document.getElementById('entu').value.trim(); if (!v) { toast('Pega el link o la ubicación del entregable.'); return; }
+    a.ubi = v; revGuardarUbi(a); toast('Entrega registrada'); render(); actividad(a.id);
+  };
+};
+
+// ===================== Actualización de aperturas desde archivo (Ajustes → Programas) =====================
+// No toca aperturas de diciembre 2026 en adelante. Programas cerrados: todo completado.
+// Programas en curso: completado lo que ya ocurrió y pendiente lo que viene.
+const CORTE_IMP = '2026-12';
+const mesDeGen = g => g.mesFijo || mesAp(g.ap);
+const cerradoGen = g => { const fs2 = (g.ev || []).map(e => e.f).filter(Boolean).sort(); return !!fs2.length && fs2[fs2.length - 1] < HOY; };
+async function datosImport() { const r = await fetch('aperturas_uvm_2026.json?v=' + Date.now()); if (!r.ok) throw new Error('No se encontró el archivo aperturas_uvm_2026.json'); return r.json(); }
+function marcarAvance(g) {
+  const cerrado = cerradoGen(g), st = PG.chk[g.id] = PG.chk[g.id] || {};
+  chkDe(g).forEach(s => s.it.forEach(it => { const e = grabEvento(g, it), lim = e ? e.f : (s.k === 'mod' ? (visDe(g, s) || g.ap) : g.ap); if (cerrado || (lim && lim < HOY)) st[ckK(s, it)] = 1; }));
+  if (cerrado || (g.ap && g.ap < HOY)) PG.ok[g.id] = PG.ok[g.id] || g.ap;
+  (g.ev || []).filter(e => e.t === 'Visualización en plataforma' && e.u && (cerrado || e.f < HOY)).forEach(e => { const k = `${g.id}|${e.u}`; PG.pub[k] = PG.pub[k] || e.f; });
+  return cerrado;
+}
+function planImport(D) {
+  const P = { nuevos: [], act: [], prot: [], quitar: [] };
+  D.gens.forEach(n => {
+    const ex = GENS.find(g => g.id === n.id);
+    if (mesDeGen(n) >= CORTE_IMP || (ex && mesDeGen(ex) >= CORTE_IMP)) P.prot.push(n); else (ex ? P.act : P.nuevos).push(n);
+  });
+  (D.quitar || []).forEach(q => { const ex = GENS.find(g => g.id === q.id); if (ex && mesDeGen(ex) < CORTE_IMP) P.quitar.push(q); });
+  const fin = [...P.act, ...P.nuevos];
+  P.cerr = fin.filter(cerradoGen).length; P.curso = fin.length - P.cerr;
+  P.dic = GENS.filter(g => mesDeGen(g) >= CORTE_IMP).length;
+  return P;
+}
+function aplicarImport(D) {
+  const P = planImport(D);
+  P.quitar.forEach(q => {
+    const g = GENS.find(x => x.id === q.id); if (!g) return;
+    if (PG.chk[q.id]) PG.chk[q.nuevo] = { ...PG.chk[q.id], ...(PG.chk[q.nuevo] || {}) };
+    if (PG.ok[q.id] && !PG.ok[q.nuevo]) PG.ok[q.nuevo] = PG.ok[q.id];
+    delete PG.chk[q.id]; delete PG.ok[q.id];
+    Object.keys(PG.pub).filter(k => k.startsWith(q.id + '|')).forEach(k => { PG.pub[q.nuevo + k.slice(q.id.length)] = PG.pub[q.nuevo + k.slice(q.id.length)] || PG.pub[k]; delete PG.pub[k]; });
+    GENS.splice(GENS.indexOf(g), 1); pgBorrarGen(g);
+  });
+  P.act.forEach(n => {
+    const ex = GENS.find(g => g.id === n.id), mods = (n.mods || []).map(m => { const o = (ex.mods || []).find(x => x.u === m.u); return { ...m, p: m.p || (o && o.p) || '' }; });
+    Object.keys(ex).forEach(k => { if (!['nueva'].includes(k)) delete ex[k]; });
+    Object.assign(ex, JSON.parse(JSON.stringify(n)), { mods, mes: mesDeGen(n) });
+  });
+  P.nuevos.forEach(n => GENS.push({ ...JSON.parse(JSON.stringify(n)), mes: mesDeGen(n) }));
+  GENS.sort((a, b) => (a.ap || '').localeCompare(b.ap || '') || a.nom.localeCompare(b.nom));
+  [...P.act, ...P.nuevos].forEach(n => marcarAvance(GENS.find(g => g.id === n.id)));
+  guardarPG();
+  return P;
+}
+function revisarImport(D) {
+  const P = planImport(D), lista = xs => xs.slice().sort((a, b) => a.mesFijo.localeCompare(b.mesFijo) || a.nom.localeCompare(b.nom, 'es'));
+  const porMes = {}; [...P.act, ...P.nuevos].forEach(g => { (porMes[g.mesFijo] = porMes[g.mesFijo] || { n: 0, a: 0 })[P.nuevos.includes(g) ? 'n' : 'a']++; });
+  openSheet(`<div class="sh-h"><h2>Actualizar aperturas UVM 2026</h2><span class="sub">${esc(D.fuente || '')} · enero a noviembre 2026</span>${X}</div>
+    <div class="impk"><div><b>${P.nuevos.length}</b><small>aperturas nuevas</small></div><div><b>${P.act.length}</b><small>se actualizan con su calendario</small></div><div><b>${P.cerr}</b><small>cerradas: todo completado</small></div><div><b>${P.curso}</b><small>en curso: avance a la fecha</small></div></div>
+    <div class="impn ok"><b>Diciembre 2026 en adelante no se toca.</b> ${P.dic} apertura(s) registradas de diciembre en adelante se quedan exactamente como están${P.prot.length ? `, y ${P.prot.length} del archivo se omiten por ser de diciembre` : ''}.</div>
+    <h3 class="sh3">Por mes de apertura</h3>
+    <div class="impm">${Object.keys(porMes).sort().map(m => `<div><b>${mesNombre(m)}</b><small>${porMes[m].n ? `${porMes[m].n} nueva(s)` : ''}${porMes[m].n && porMes[m].a ? ' · ' : ''}${porMes[m].a ? `${porMes[m].a} actualizada(s)` : ''}</small></div>`).join('')}</div>
+    <h3 class="sh3">Así queda el avance</h3>
+    <ul class="impl"><li><b>Programas cerrados</b> (su última fecha ya pasó): checklist de plataforma completo, "Todo está en plataforma" confirmado, módulos publicados y grabaciones subidas.</li>
+      <li><b>Programas en curso</b>: completado lo que ya ocurrió (módulos visibles y sesiones pasadas); queda pendiente lo que viene.</li>
+      <li>Lo que Gestión ya había marcado se conserva.</li></ul>
+    ${(D.omitidas || []).length || (D.notas || []).length || P.quitar.length ? `<h3 class="sh3">Para tu revisión</h3><ul class="impl">${(D.omitidas || []).map(t => `<li><b>No se cargó:</b> ${esc(t)}</li>`).join('')}${(D.notas || []).map(t => `<li>${esc(t)}</li>`).join('')}${P.quitar.map(q => `<li>Se une el registro duplicado ${esc(q.id)} con ${esc(q.nuevo)}.</li>`).join('')}</ul>` : ''}
+    <div class="sh-f"><button class="btn" data-close>Cancelar</button><button class="btn dark" id="impok">Aplicar actualización</button></div>`);
+  document.getElementById('impok').onclick = () => {
+    const R = aplicarImport(D); closeSheet();
+    toast(`Aperturas actualizadas: ${R.nuevos.length} nuevas y ${R.act.length} actualizadas`);
+    PG.view = 'ape'; S.view = 'prog'; render();
+  };
+}
+const _renderAjustesImp0 = renderAjustes;
+renderAjustes = function () {
+  _renderAjustesImp0();
+  if (FA.tab !== 'prog' || !PERS[S.yo] || !PERS[S.yo].maestra) return;
+  const tabs = document.getElementById('atabs'); if (!tabs) return;
+  tabs.insertAdjacentHTML('afterend', `<section class="card impc"><div class="ch"><h3>Actualizar aperturas UVM 2026</h3><span class="sub r">Calendarios finales de enero a noviembre</span></div>
+    <p class="sub">Carga las aperturas UVM 2026 con sus calendarios, profesores y fechas por módulo. No toca nada de diciembre 2026 en adelante. Antes de aplicar verás el resumen completo.</p>
+    <button class="btn dark" id="impgo">Revisar actualización</button></section>`);
+  document.getElementById('impgo').onclick = async () => {
+    try { cargarProgramas(); revisarImport(await datosImport()); } catch (e) { toast('No se pudo leer la actualización: ' + (e.message || e)); }
+  };
+};
+
+revGuardarUbi = a => guardar(() => q(SB.from('actividades').update({ ubicacion: a.ubi }).eq('id', a.id)));
 iniciar();
 })();
