@@ -3911,12 +3911,29 @@ renderAjustes = function () {
   if (FA.tab !== 'prog' || !PERS[S.yo] || !PERS[S.yo].maestra) return;
   const tabs = document.getElementById('atabs'); if (!tabs) return;
   tabs.insertAdjacentHTML('afterend', `<section class="card impc"><div class="ch"><h3>Actualizar aperturas UVM 2026</h3><span class="sub r">Calendarios finales de enero a noviembre</span></div>
-    <p class="sub">Carga las aperturas UVM 2026 con sus calendarios, profesores y fechas por módulo. No toca nada de diciembre 2026 en adelante. Antes de aplicar verás el resumen completo.</p>
-    <button class="btn dark" id="impgo">Revisar actualización</button></section>`);
+    <p class="sub">Carga las aperturas UVM 2026 desde los calendarios, profesores y fechas por módulo. No toca nada de diciembre 2026 en adelante. Antes de aplicar verás el resumen completo.</p>
+    ${GENS.some(g => g.imp === 'uvm26') ? '<p class="impn ok"><b>Ya aplicada.</b> Las aperturas de enero a noviembre están cargadas.</p><button class="btn" id="impgo">Revisar y volver a aplicar</button>' : '<button class="btn dark" id="impgo">Revisar actualización</button>'}</section>`);
   document.getElementById('impgo').onclick = async () => {
     try { cargarProgramas(); revisarImport(await datosImport()); } catch (e) { toast('No se pudo leer la actualización: ' + (e.message || e)); }
   };
 };
+// ---------- Carga automática: la primera vez que entra una administradora o Gestión ----------
+const IMP = { ok: false, corriendo: false };
+const puedeImp = () => !!PERS[S.yo] && !PERS[S.yo].off && (typeof puedePrg === 'function' ? puedePrg() : !pgRO());
+async function autoImport() {
+  if (IMP.ok || IMP.corriendo || !PERS[S.yo]) return;
+  if (typeof PRGX !== 'undefined' ? !PRGX.listo : (cargarProgramas(), !CATP.length)) return;
+  if (GENS.some(g => g.imp === 'uvm26')) { IMP.ok = true; return; }
+  if (!puedeImp()) return;
+  IMP.corriendo = true;
+  try {
+    const R = aplicarImport(await datosImport()); IMP.ok = true;
+    toast(`Aperturas UVM 2026 cargadas desde los calendarios: ${R.nuevos.length} nuevas y ${R.act.length} actualizadas (enero a noviembre).`);
+    render();
+  } catch (e) { console.error(e); } finally { IMP.corriendo = false; }
+}
+const _renderImp0 = render;
+render = function () { _renderImp0(); if (!IMP.ok) setTimeout(autoImport, 0); };
 
 revGuardarUbi = a => guardar(() => q(SB.from('actividades').update({ ubicacion: a.ubi }).eq('id', a.id)));
 iniciar();
